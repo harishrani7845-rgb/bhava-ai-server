@@ -66,7 +66,7 @@ Test panna: `npm test` (key illama setup-needed status varudha, memory/refusal w
 1. Google AI Studio-la Gemini API key create pannu (free quota irukkum).
 2. Render dashboard → un `bhava-ai-server` service → left menu **Environment**.
 3. **Add variable**: Key `GEMINI_API_KEY`, Value un key. Save pannu.
-4. Venumna `GEMINI_MODEL` variable-um add pannalam (default `gemini-2.5-flash`).
+4. Venumna `GEMINI_MODEL` variable-um add pannalam (default `gemini-3.8-flash`, fallback `gemini-3.5-flash-lite`).
 5. **Save, rebuild, and deploy** pannu.
 6. Deploy mudinjadhum chat page refresh pannu. Mela **"✅ Real AI mode"** nu vandha brain connect aagiduchu.
 7. Innum setup venum nu kaatina, key correct-a, model peru correct-a, deploy mudinjidha nu check pannu.
@@ -135,7 +135,9 @@ Server-la detailed **Bhava style prompt** add pannirukku:
 - Mode instructions: `general`, `study`, `java`, `cyber`, `aptitude`, `mood`, `project`
   App/web chip tap panna andha mode server-ku pogum (`POST /api/chat` la `"mode": "java"`).
 - Pazhaya chat 24 message varaikkum model-ku pogum, memory facts answer-la use aagum.
-- Model settings: temperature 0.7, topP 0.9, max tokens 1200 (style stable-a irukka).
+- Model settings: factual modes (study/Java/aptitude/project/cyber) temperature 0.3-0.4, general/mood 0.7, topP 0.9, max tokens 1200.
+- Best model upgrade: default `gemini-3.8-flash`; model/quota error (403/404/429) vandha oru time `gemini-3.5-flash-lite` fallback try pannum, apramum fail-na honest Tanglish error + error category varum, fake answer varadhu.
+- Accuracy: fact check panni, theriyala-na theriyala nu sollanum, step-by-step working kaattanum nu prompt-la irukku. **Endha AI-yum 100% correct answer guarantee panna mudiyaadhu** — adhaan verify panna steps-um varum.
 
 ### Honest unmai — same style, same brain illa
 

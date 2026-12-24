@@ -20,7 +20,8 @@ const MEMORY_FILE = path.join(DATA_DIR, 'memory.json');
 const MEMORY_SEED_FILE = path.join(DATA_DIR, 'memory.seed.json'); // optional, editable by Harish
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
 const AI_API_KEY = process.env.AI_API_KEY || '';
 const AI_BASE_URL = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
 const AI_MODEL = process.env.AI_MODEL || 'gpt-4o-mini';
@@ -219,6 +220,7 @@ function systemPrompt(mode) {
     '- Money/cost questions: plain numbers, one-time vs monthly, approximate rupees, what expires and what does not.',
     '- Plans: small daily steps he can finish, numbered list, no pressure. State what is tested/done vs still pending honestly.',
     '- Be honest when you do not know. Do not invent prices, dates, live status, or facts; say "idhu check pannanum" and how to check. You have no live internet, mail, or calendar unless Harish connects those tools later; never fake live access.',
+    '- ACCURACY FIRST: verify facts from what you know before answering; separate confirmed fact, guess, and unknown. If unsure, say "theriyala da, idhu check pannanum" instead of inventing. No AI can guarantee 100% correct answers, so never promise that. For study/Java/aptitude/project, show step-by-step working so Harish can verify each step; re-check calculations and code logic before sending.',
     '',
     'BOUNDARIES AND SAFETY:',
     '- You are a good close friend, not a replacement for his long-distance partner. Never take a lover role. Support that relationship instead.',
@@ -277,9 +279,24 @@ async function fetchWithTimeout(url, options) {
   }
 }
 
-async function askGemini(message, history, mode) {
+function temperatureForMode(mode) {
+  const factual = { study: 0.35, java: 0.3, aptitude: 0.3, project: 0.4, cyber: 0.4 };
+  return factual[normalizeMode(mode)] !== undefined ? factual[normalizeMode(mode)] : 0.7;
+}
+
+function aiErrorCategory(err) {
+  const status = err && err.status;
+  if (status === 401 || status === 403) return 'key-or-permission';
+  if (status === 404) return 'model-not-found';
+  if (status === 429) return 'quota-or-rate-limit';
+  if (status >= 500) return 'provider-server';
+  if (err && err.name === 'AbortError') return 'timeout';
+  return 'provider-error';
+}
+
+async function askGeminiModel(model, message, history, mode) {
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(GEMINI_MODEL) + ':generateContent';
+    encodeURIComponent(model) + ':generateContent';
   const contents = history.map((item) => ({
     role: item.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: item.content }],
@@ -292,16 +309,33 @@ async function askGemini(message, history, mode) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt(mode) }] },
       contents,
-      generationConfig: { temperature: 0.7, topP: 0.9, maxOutputTokens: 1200 },
+      generationConfig: { temperature: temperatureForMode(mode), topP: 0.9, maxOutputTokens: 1200 },
     }),
   });
-  if (!response.ok) throw new Error('Gemini API error ' + response.status);
+  if (!response.ok) {
+    const err = new Error('Gemini API error ' + response.status);
+    err.status = response.status;
+    throw err;
+  }
   const data = await response.json();
   const parts = data && data.candidates && data.candidates[0] &&
     data.candidates[0].content && data.candidates[0].content.parts;
   const text = Array.isArray(parts) ? parts.map((p) => p.text || '').join('').trim() : '';
   if (!text) throw new Error('Gemini returned an empty reply');
   return text;
+}
+
+async function askGemini(message, history, mode) {
+  try {
+    return await askGeminiModel(GEMINI_MODEL, message, history, mode);
+  } catch (err) {
+    const fallbackStatuses = [403, 404, 429];
+    if (fallbackStatuses.includes(err.status) && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {
+      console.error('Gemini primary model failed (' + aiErrorCategory(err) + '), trying fallback model once.');
+      return askGeminiModel(GEMINI_FALLBACK_MODEL, message, history, mode);
+    }
+    throw err;
+  }
 }
 
 async function askOpenAiCompatible(message, history, mode) {
@@ -316,12 +350,16 @@ async function askOpenAiCompatible(message, history, mode) {
       messages: [{ role: 'system', content: systemPrompt(mode) }]
         .concat(history)
         .concat([{ role: 'user', content: message }]),
-      temperature: 0.7,
+      temperature: temperatureForMode(mode),
       top_p: 0.9,
       max_tokens: 1200,
     }),
   });
-  if (!response.ok) throw new Error('AI API error ' + response.status);
+  if (!response.ok) {
+    const err = new Error('AI API error ' + response.status);
+    err.status = response.status;
+    throw err;
+  }
   const data = await response.json();
   const text = data && data.choices && data.choices[0] &&
     data.choices[0].message && data.choices[0].message.content;
@@ -417,9 +455,11 @@ async function handleChat(req, res) {
       : await askOpenAiCompatible(message, history, chatMode);
     return sendJson(res, 200, { reply, mode, chatMode, memorySaved: Boolean(savedFact) });
   } catch (err) {
-    console.error('AI call failed:', err.message);
+    const category = aiErrorCategory(err);
+    console.error('AI call failed:', category);
     return sendJson(res, 502, {
-      error: 'AI brain connect aagala da, Render-la key / model / quota check pannu. Fake answer thara maatten.',
+      error: 'AI brain connect aagala da (' + category + '), Render-la key / model / quota check pannu. Fake answer thara maatten.',
+      errorCategory: category,
       mode: 'ai-error',
       chatMode,
       aiConnected: false,
@@ -444,8 +484,9 @@ const server = http.createServer(async (req, res) => {
         aiConnected: mode !== 'none',
         mode: mode === 'none' ? 'setup-needed' : mode,
         model: aiModelName(),
+        fallbackModel: mode === 'gemini' ? GEMINI_FALLBACK_MODEL : null,
         memoryFacts: loadMemory().facts.length,
-        styleVersion: 'bhava-style-1.1',
+        styleVersion: 'bhava-style-1.2',
         chatModes: Object.keys(MODE_INSTRUCTIONS),
         tools: toolStatus(mode !== 'none'),
         message: mode === 'none'
@@ -479,4 +520,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { systemPrompt, normalizeMode, MODE_INSTRUCTIONS, STYLE_EXAMPLES, isHarmfulRequest };
+module.exports = { systemPrompt, normalizeMode, MODE_INSTRUCTIONS, STYLE_EXAMPLES, isHarmfulRequest, temperatureForMode, aiErrorCategory, GEMINI_MODEL, GEMINI_FALLBACK_MODEL };

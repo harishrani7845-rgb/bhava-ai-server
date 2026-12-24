@@ -10,6 +10,8 @@ services:
         sync: false
       - key: GEMINI_MODEL
         sync: false
+      - key: GEMINI_FALLBACK_MODEL
+        sync: false
       - key: AI_API_KEY
         sync: false
       - key: AI_BASE_URL
