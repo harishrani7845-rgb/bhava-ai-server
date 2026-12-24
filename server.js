@@ -330,7 +330,7 @@ async function askGemini(message, history, mode) {
     return await askGeminiModel(GEMINI_MODEL, message, history, mode);
   } catch (err) {
     const fallbackStatuses = [403, 404, 429];
-    if (fallbackStatuses.includes(err.status) && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {
+    if ((fallbackStatuses.includes(err.status) || err.status >= 500) && GEMINI_FALLBACK_MODEL && GEMINI_FALLBACK_MODEL !== GEMINI_MODEL) {
       console.error('Gemini primary model failed (' + aiErrorCategory(err) + '), trying fallback model once.');
       return askGeminiModel(GEMINI_FALLBACK_MODEL, message, history, mode);
     }
