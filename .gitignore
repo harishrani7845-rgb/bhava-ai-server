@@ -8,3 +8,5 @@ data/memory.seed.json
 data/notes.json
 data/reminders.json
 data/google-tokens.json
+data/tasks.json
+data/.data-encryption-key

@@ -6,6 +6,9 @@
  * Backend:  Node.js, no external dependencies (Node 18+ for fetch)
  * Brain:    Gemini API or any OpenAI-compatible API, key from server env only.
  *           No key set = setup-needed status, no fake/demo answers.
+ * Phase 1:  background tasks (queued AI jobs with progress/cancel/retry),
+ *           memory add/edit/export, full data export/delete, and
+ *           AES-256-GCM encryption at rest for personal data.
  * Features: Tanglish chat modes, Gemini Google Search grounding (sources),
  *           photo/file analyse, notes, reminders/tasks, memory,
  *           AI Video: FREE slideshow script (Gemini text, rendered in the
@@ -13,8 +16,10 @@
  *           (paid billing only, no free tier, explicit cost confirm).
  * Honest limits: this is NOT another company's brain. Gmail / Calendar /
  *           Drive / Instagram are not connected; each needs Harish's own
- *           official permission / OAuth later. Notes/reminders/memory are
- *           JSON files; Render free storage is ephemeral (restart can reset).
+ *           official permission / OAuth later. Notes/reminders/memory/tasks
+ *           are encrypted JSON files; Render free storage is ephemeral and
+ *           the free server sleeps when idle, so background tasks pause
+ *           while it sleeps and data can reset on restart/redeploy.
  */
 
 const http = require('http');
@@ -23,6 +28,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { toolStatus, FEATURES } = require('./tools');
 const googleAuth = require('./google-auth');
+const encryptedStore = require('./encrypted-store');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -31,6 +37,7 @@ const MEMORY_FILE = path.join(DATA_DIR, 'memory.json');
 const MEMORY_SEED_FILE = path.join(DATA_DIR, 'memory.seed.json'); // optional, editable by Harish
 const NOTES_FILE = path.join(DATA_DIR, 'notes.json');
 const REMINDERS_FILE = path.join(DATA_DIR, 'reminders.json');
+const TASKS_FILE = path.join(DATA_DIR, 'tasks.json');
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
@@ -74,53 +81,49 @@ function aiModelName() {
 function loadMemory() {
   // First run: if Harish created an editable data/memory.seed.json, start from it.
   // (The shipped memory.seed.example.json is NOT auto-loaded.)
-  const file = fs.existsSync(MEMORY_FILE) ? MEMORY_FILE : MEMORY_SEED_FILE;
-  try {
-    const raw = fs.readFileSync(file, 'utf8');
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.facts)) {
-      return { facts: parsed.facts.filter((f) => typeof f === 'string').slice(-50) };
-    }
-  } catch (err) {
-    // First run or unreadable file: start empty.
+  // Phase 1: memory.json is AES-256-GCM encrypted at rest; an old plaintext
+  // file is migrated to the encrypted envelope on load.
+  const isMainFile = fs.existsSync(MEMORY_FILE);
+  const file = isMainFile ? MEMORY_FILE : MEMORY_SEED_FILE;
+  const parsed = encryptedStore.readEncryptedJsonFile(file, { migrate: isMainFile });
+  if (parsed && Array.isArray(parsed.facts)) {
+    return { facts: parsed.facts.filter((f) => typeof f === 'string').slice(-50) };
   }
   return { facts: [] };
 }
 
 function saveMemory(memory) {
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(MEMORY_FILE, JSON.stringify(memory, null, 2), 'utf8');
+    encryptedStore.writeEncryptedJsonFile(MEMORY_FILE, { facts: memory.facts.slice(-50) });
   } catch (err) {
     console.error('Memory save failed:', err.message);
   }
 }
 
-/* ---------------- Notes + reminders (simple JSON files) ---------------- */
-/* Render free storage is ephemeral: restart/redeploy can reset these files
- * until a permanent database is connected later. The UI/README say so. */
+/* ------------- Notes + reminders + tasks (encrypted JSON) ------------- */
+/* Phase 1: AES-256-GCM at rest (see encrypted-store.js); old plaintext
+ * files migrate on load. Render free storage is ephemeral: restart/
+ * redeploy can reset these files until a permanent database is connected
+ * later. The UI/README say so honestly. */
 
 function loadList(file, key) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (parsed && Array.isArray(parsed[key])) {
-      return parsed[key].filter((item) => item && typeof item === 'object' && typeof item.id === 'string');
-    }
-  } catch (err) {
-    // First run or unreadable file: start empty.
+  const parsed = encryptedStore.readEncryptedJsonFile(file, { migrate: true });
+  if (parsed && Array.isArray(parsed[key])) {
+    return parsed[key].filter((item) => item && typeof item === 'object' && typeof item.id === 'string');
   }
   return [];
 }
 
 function saveList(file, key, list) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ [key]: list }, null, 2), 'utf8');
+  encryptedStore.writeEncryptedJsonFile(file, { [key]: list });
 }
 
 function loadNotes() { return loadList(NOTES_FILE, 'notes'); }
 function saveNotes(notes) { saveList(NOTES_FILE, 'notes', notes.slice(-500)); }
 function loadReminders() { return loadList(REMINDERS_FILE, 'reminders'); }
 function saveReminders(reminders) { saveList(REMINDERS_FILE, 'reminders', reminders.slice(-500)); }
+function loadTasks() { return loadList(TASKS_FILE, 'tasks'); }
+function saveTasks(tasks) { saveList(TASKS_FILE, 'tasks', tasks.slice(-200)); }
 
 function newId() {
   return crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -334,13 +337,22 @@ function sanitizeHistory(history) {
     .map((item) => ({ role: item.role, content: item.content.slice(0, 3000) }));
 }
 
+/* Timeout + optional caller AbortSignal (background-task cancel). */
 async function fetchWithTimeout(url, options, timeoutMs) {
+  const opts = options || {};
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs || DEFAULT_AI_TIMEOUT_MS);
+  const externalSignal = opts.signal || null;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
-    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+    return await fetch(url, Object.assign({}, opts, { signal: controller.signal }));
   } finally {
     clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 }
 
@@ -425,6 +437,7 @@ async function askGeminiModel(model, options) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
     body: JSON.stringify(buildGeminiRequest(options)),
+    signal: opts.signal || undefined,
   }, timeoutMs);
   if (!response.ok) {
     const err = new Error('Gemini API error ' + response.status);
@@ -454,6 +467,7 @@ function isFallbackEligible(err, options) {
   if ([403, 404, 429].includes(err.status) || err.status >= 500) return true;
   if (err.code === 'grounding-missing') return true;
   const opts = options || {};
+  if (opts.signal && opts.signal.aborted) return false; // caller cancelled (task Stop)
   if (err.name === 'AbortError' && (opts.search || opts.analyse)) return true;
   return false;
 }
@@ -471,15 +485,22 @@ async function askGeminiWithFallback(options) {
   }
 }
 
-async function askGemini(message, history, mode) {
-  const result = await askGeminiWithFallback({ message, history, mode });
+async function askGemini(message, history, mode, options) {
+  const opts = options || {};
+  const result = await askGeminiWithFallback({
+    message, history, mode,
+    signal: opts.signal, timeoutMs: opts.timeoutMs, maxOutputTokens: opts.maxOutputTokens,
+  });
   return result.text;
 }
 
-async function askGeminiSearch(message, history) {
+async function askGeminiSearch(message, history, options) {
+  const opts = options || {};
   return askGeminiWithFallback({
     message, history: (history || []).slice(-6), mode: 'search', search: true,
-    timeoutMs: SEARCH_ANALYSE_TIMEOUT_MS, maxOutputTokens: SEARCH_ANALYSE_MAX_OUTPUT_TOKENS,
+    signal: opts.signal,
+    timeoutMs: opts.timeoutMs || SEARCH_ANALYSE_TIMEOUT_MS,
+    maxOutputTokens: opts.maxOutputTokens || SEARCH_ANALYSE_MAX_OUTPUT_TOKENS,
   });
 }
 
@@ -500,6 +521,7 @@ async function askOpenAiCompatible(message, history, mode, options) {
       top_p: 0.9,
       max_tokens: opts.maxTokens || DEFAULT_MAX_OUTPUT_TOKENS,
     }),
+    signal: opts.signal || undefined,
   }, opts.timeoutMs || DEFAULT_AI_TIMEOUT_MS);
   if (!response.ok) {
     const err = new Error('AI API error ' + response.status);
@@ -1089,6 +1111,17 @@ function sendJson(res, status, payload) {
   res.end(body);
 }
 
+function sendJsonDownload(res, filename, payload) {
+  const body = JSON.stringify(payload, null, 2);
+  res.writeHead(200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Content-Disposition': 'attachment; filename="' + filename + '"',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
 /* ---------------- Privacy / Terms pages ---------------- */
 /* No contact email is published in the README/guide, so contact stays
  * generic (the HB app owner) rather than inventing/sharing a private one. */
@@ -1119,17 +1152,24 @@ const PRIVACY_BODY =
   'HB asks for read-only access only: Gmail read-only, Drive file metadata read-only, and Calendar read-only. ' +
   'HB cannot send or delete mail, edit Drive files, or change calendar events. ' +
   'Google sign-in tokens are stored on the server only, never in the app, and are never shown to you or anyone else.</p>' +
-  '<h2>Notes, reminders, and memory</h2>' +
-  '<p>Notes, reminders/tasks, and memory facts you save are stored on the HB server (hosted on Render). ' +
-  'Render free storage is <strong>ephemeral</strong>: a server restart or redeploy can reset notes, reminders, memory, and the Google connection. ' +
-  'HB is not a permanent backup, so keep your own copy of anything important. ' +
+  '<h2>Notes, reminders, memory, and background tasks</h2>' +
+  '<p>Notes, reminders, memory facts, and background tasks (title, prompt, progress, and result) you save are stored on the HB server (hosted on Render). ' +
+  'A background task prompt is sent to the AI provider (Google Gemini, or the configured provider) when the task runs, like a chat message. ' +
+  'These records — and Google sign-in tokens — are <strong>encrypted at rest with AES-256-GCM</strong> on the server. ' +
+  'Encryption protects the stored files; it does not hide data from the server itself while HB is running, and if the encryption key is lost or changed, old encrypted data cannot be read. ' +
+  'Render free storage is <strong>ephemeral</strong> and the free server sleeps when idle: a restart or redeploy can reset notes, reminders, memory, tasks, and the Google connection, ' +
+  'and a background task pauses while the server sleeps (a task interrupted by a restart is requeued once). ' +
+  'HB is not a permanent backup, so keep your own copy of anything important — use the data export in Settings. ' +
   'Chat history is also kept in your own browser/device storage so the chat reopens where you left it.</p>' +
   '<h2>No sale, no ads</h2>' +
   '<p>Your personal data is <strong>not sold</strong>. HB shows <strong>no ads</strong> and uses no ad tracking.</p>' +
   '<h2>Disconnect and delete</h2>' +
   '<p>• <strong>Google:</strong> open Tools/Connections in HB and tap Disconnect Google. You can also revoke HB anytime at ' +
   '<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>' +
-  '<p>• <strong>Notes/reminders/memory:</strong> delete them inside HB (Notes, Reminders/Tasks, and Memory sections).</p>' +
+  '<p>• <strong>Notes/reminders/memory/tasks:</strong> delete them inside HB (Notes, Reminders/Tasks, Memory, and Background Tasks sections), ' +
+  'export your memory or all of this data as JSON (Memory / Settings), or use <strong>Delete all data</strong> in Settings — ' +
+  'typing DELETE there deletes memory, notes, reminders, and tasks on the server and disconnects Google. ' +
+  'Chat history on your own device is cleared separately with “Chat clear pannu”.</p>' +
   '<p>• <strong>Chat:</strong> use “Chat clear pannu” in Settings/About to clear chat history from your device.</p>' +
   '<p>• Because server storage is ephemeral, saved server data may also disappear on restart/redeploy.</p>' +
   LEGAL_CONTACT +
@@ -1158,9 +1198,14 @@ const TERMS_BODY =
   'Cost figures shown in HB are approximate estimates (USD with an approximate rupee conversion); the actual Google bill is final, ' +
   'and a failed or timed-out generation may still be charged by Google. Paid videos are kept in server memory for about 30 minutes only, ' +
   'so download your copy in time. You are responsible for the prompts you submit and for having the rights to any content you generate or share.</p>' +
+  '<h2>Background tasks</h2>' +
+  '<p>Background tasks run one at a time on the server and use the same AI provider quota as chat, so a long task can use quota or, on a paid AI plan, cost money. ' +
+  'There is no guarantee a task finishes by a particular time: Render free hosting sleeps when idle (tasks pause), a restart requeues an interrupted task once, ' +
+  'and a task can fail (for example quota or timeout) — HB shows the honest status and lets you retry or cancel. Do not put secrets in a task prompt.</p>' +
   '<h2>Availability and your data</h2>' +
   '<p>HB is provided as-is, with no guarantee of uptime, speed, or accuracy. The server runs on Render free hosting with ephemeral storage, ' +
-  'so notes, reminders, memory, and connections can reset on restart or redeploy. Keep your own backup of anything important.</p>' +
+  'so notes, reminders, memory, background tasks, and connections can reset on restart or redeploy. Saved records are encrypted at rest (AES-256-GCM), ' +
+  'but encryption is not a backup: keep your own export of anything important. You can export or delete all of this data in Settings at any time.</p>' +
   '<h2>No sale, no ads</h2>' +
   '<p>Your personal data is not sold and HB shows no ads. See the <a href="/privacy">Privacy Policy</a> for what data HB uses and how to disconnect or delete it.</p>' +
   '<h2>Changes</h2>' +
@@ -1653,6 +1698,236 @@ async function handleFreeVideoScript(req, res) {
   }
 }
 
+/* ---------------- Background tasks (Phase 1) ---------------- */
+/*
+ * Long AI jobs that run on the server while Harish does other things.
+ * One task runs at a time (queue order = created order). Tasks are stored
+ * encrypted (tasks.json). Cancel is cooperative: an AbortController stops
+ * the AI fetch, and a late result for a cancelled task is ignored.
+ * Restart behaviour (documented in README/UI): a task that was `running`
+ * when the server stopped is requeued ONCE (restartRequeued flag); if it
+ * is interrupted again it is marked failed instead of looping forever.
+ * Render free honesty: the server sleeps when idle, so queued/running
+ * tasks pause while it sleeps and only continue when it wakes; ephemeral
+ * storage can also reset tasks on restart/redeploy.
+ */
+const TASK_STATUSES = ['queued', 'running', 'completed', 'failed', 'cancelled'];
+const TASK_TIMEOUT_MS = 180000;
+const taskControllers = new Map(); // id -> AbortController (running task)
+let taskWorkerRunning = false;
+let taskRunnerOverride = null; // smoke tests only (mock AI, no network)
+
+function publicTask(task) {
+  return {
+    id: task.id,
+    title: task.title || '',
+    prompt: task.prompt || '',
+    mode: normalizeMode(task.mode),
+    status: TASK_STATUSES.includes(task.status) ? task.status : 'failed',
+    progress: Math.max(0, Math.min(100, Number(task.progress) || 0)),
+    result: task.result || null,
+    error: task.error || null,
+    attempts: Number(task.attempts) || 0,
+    createdAt: task.createdAt || null,
+    updatedAt: task.updatedAt || null,
+    startedAt: task.startedAt || null,
+    finishedAt: task.finishedAt || null,
+  };
+}
+
+function updateTask(id, patch) {
+  const tasks = loadTasks();
+  const index = tasks.findIndex((t) => t.id === id);
+  if (index === -1) return null;
+  tasks[index] = Object.assign({}, tasks[index], patch, {
+    updatedAt: new Date().toISOString(),
+  });
+  saveTasks(tasks);
+  return tasks[index];
+}
+
+function createBackgroundTask(payload) {
+  const prompt = typeof (payload && payload.prompt) === 'string'
+    ? payload.prompt.trim().slice(0, 8000) : '';
+  if (prompt.length < 3) {
+    return { ok: false, status: 400, error: 'Task prompt ezhudhu da, enna seiyanum nu clear-a sollu.' };
+  }
+  const title = cleanText(payload && payload.title, 200) ||
+    prompt.replace(/\s+/g, ' ').slice(0, 80);
+  const now = new Date().toISOString();
+  const task = {
+    id: newId(), title, prompt, mode: normalizeMode(payload && payload.mode),
+    status: 'queued', progress: 0, result: null, error: null, attempts: 0,
+    restartRequeued: false,
+    createdAt: now, updatedAt: now, startedAt: null, finishedAt: null,
+  };
+  const tasks = loadTasks();
+  tasks.push(task);
+  saveTasks(tasks);
+  scheduleTaskWorker();
+  return { ok: true, status: 201, task: publicTask(task) };
+}
+
+async function defaultTaskRunner(task, signal) {
+  if (isHarmfulRequest(task.prompt)) return REFUSAL_REPLY;
+  const mode = normalizeMode(task.mode);
+  if (aiMode() === 'none') {
+    const err = new Error('AI key set pannala da (setup-needed). Render Environment-la GEMINI_API_KEY set pannitu task-a Retry pannu. Fake result thara maatten.');
+    err.code = 'setup-needed';
+    throw err;
+  }
+  if (mode === 'search' && aiMode() === 'gemini') {
+    const result = await askGeminiSearch(task.prompt, [], {
+      signal, timeoutMs: TASK_TIMEOUT_MS, maxOutputTokens: 1600,
+    });
+    return appendSources(result.text, result.sources);
+  }
+  if (aiMode() === 'openai-compatible') {
+    return askOpenAiCompatible(task.prompt, [], mode, {
+      signal, timeoutMs: TASK_TIMEOUT_MS, maxTokens: 1600,
+    });
+  }
+  return askGemini(task.prompt, [], mode, {
+    signal, timeoutMs: TASK_TIMEOUT_MS, maxOutputTokens: 1600,
+  });
+}
+
+function scheduleTaskWorker() {
+  if (taskWorkerRunning) return;
+  const timer = setTimeout(() => { runTaskWorker().catch(() => {}); }, 10);
+  if (timer.unref) timer.unref();
+}
+
+async function runTaskWorker() {
+  if (taskWorkerRunning) return;
+  const next = loadTasks().find((t) => t.status === 'queued');
+  if (!next) return;
+  taskWorkerRunning = true;
+  const controller = new AbortController();
+  taskControllers.set(next.id, controller);
+  let progressTimer = null;
+  try {
+    const started = updateTask(next.id, {
+      status: 'running', progress: 10, error: null,
+      attempts: (Number(next.attempts) || 0) + 1,
+      startedAt: new Date().toISOString(), finishedAt: null,
+    });
+    if (!started) return;
+    // Honest progress: steps while waiting on the AI, capped below 100
+    // until a real result arrives.
+    let progress = 25;
+    updateTask(next.id, { progress });
+    progressTimer = setInterval(() => {
+      const current = loadTasks().find((t) => t.id === next.id);
+      if (!current || current.status !== 'running') return;
+      progress = Math.min(85, progress + 10);
+      updateTask(next.id, { progress });
+    }, 3000);
+    if (progressTimer.unref) progressTimer.unref();
+
+    const runner = taskRunnerOverride || defaultTaskRunner;
+    const result = await runner(publicTask(started), controller.signal);
+
+    const current = loadTasks().find((t) => t.id === next.id);
+    if (!current || current.status === 'cancelled' || controller.signal.aborted) {
+      return; // cancelled while running: ignore the late result
+    }
+    updateTask(next.id, {
+      status: 'completed', progress: 100,
+      result: String(result || '').slice(0, 30000), error: null,
+      finishedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    const current = loadTasks().find((t) => t.id === next.id);
+    if (current && current.status !== 'cancelled' && !controller.signal.aborted) {
+      const category = err && err.code === 'setup-needed'
+        ? 'setup-needed' : aiErrorCategory(err);
+      updateTask(next.id, {
+        status: 'failed',
+        error: (err && err.code === 'setup-needed')
+          ? err.message
+          : 'Task mudiyala da (' + category + '). AI key / quota / model check panni Retry pannu. Fake result thara maatten.',
+        finishedAt: new Date().toISOString(),
+      });
+    }
+  } finally {
+    if (progressTimer) clearInterval(progressTimer);
+    taskControllers.delete(next.id);
+    taskWorkerRunning = false;
+    scheduleTaskWorker(); // next queued task, if any
+  }
+}
+
+function cancelBackgroundTask(id) {
+  const task = loadTasks().find((t) => t.id === id);
+  if (!task) return null;
+  if (task.status === 'queued' || task.status === 'running') {
+    const controller = taskControllers.get(id);
+    const updated = updateTask(id, {
+      status: 'cancelled', error: null,
+      finishedAt: new Date().toISOString(),
+    });
+    if (controller) controller.abort();
+    return publicTask(updated);
+  }
+  return publicTask(task); // already finished: idempotent
+}
+
+function retryBackgroundTask(id) {
+  const task = loadTasks().find((t) => t.id === id);
+  if (!task) return { ok: false, status: 404, error: 'Andha task kedakkala da, list refresh pannu.' };
+  if (task.status === 'queued' || task.status === 'running') {
+    return { ok: false, status: 409, error: 'Task ippo dhaan run aagudhu da, mudiyara varaikkum wait pannu illa Cancel pannu.', task: publicTask(task) };
+  }
+  const updated = updateTask(id, {
+    status: 'queued', progress: 0, result: null, error: null,
+    startedAt: null, finishedAt: null,
+  });
+  scheduleTaskWorker();
+  return { ok: true, status: 200, task: publicTask(updated) };
+}
+
+function deleteBackgroundTask(id) {
+  const tasks = loadTasks();
+  const index = tasks.findIndex((t) => t.id === id);
+  if (index === -1) return false;
+  const controller = taskControllers.get(id);
+  tasks.splice(index, 1);
+  saveTasks(tasks);
+  if (controller) controller.abort();
+  return true;
+}
+
+/* On server start: requeue an interrupted running task once, then run. */
+function recoverTasksOnRestart() {
+  const tasks = loadTasks();
+  let changed = false;
+  tasks.forEach((task) => {
+    if (task.status !== 'running') return;
+    changed = true;
+    if (!task.restartRequeued) {
+      task.status = 'queued';
+      task.progress = 0;
+      task.restartRequeued = true;
+      task.startedAt = null;
+      task.finishedAt = null;
+      task.error = 'Server restart aagiduchu da, task-a marubadiyum queue-la potrukken (oru thadava mattum).';
+    } else {
+      task.status = 'failed';
+      task.error = 'Server marubadiyum restart aagiduchu da, task interrupted. Retry tap panna marubadiyum run aagum.';
+      task.finishedAt = new Date().toISOString();
+    }
+    task.updatedAt = new Date().toISOString();
+  });
+  if (changed) saveTasks(tasks);
+  scheduleTaskWorker();
+  return loadTasks().map(publicTask);
+}
+
+function setTaskRunnerForTests(runner) {
+  taskRunnerOverride = typeof runner === 'function' ? runner : null;
+}
+
 /* ---------------- Notes / reminders / memory routes ---------------- */
 
 async function handleNotes(req, res, url) {
@@ -1737,24 +2012,152 @@ async function handleReminders(req, res, url) {
   return sendJson(res, 404, { error: 'Page kedakkala da.' });
 }
 
-function handleMemory(req, res, url) {
+async function handleMemory(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/memory') {
     return sendJson(res, 200, { facts: loadMemory().facts });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/memory/export') {
+    const facts = loadMemory().facts;
+    return sendJsonDownload(res, 'hb-memory.json', {
+      exportedAt: new Date().toISOString(),
+      facts,
+      memory: { facts },
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/memory') {
+    const payload = await parseJsonBody(req, res, MAX_BODY_BYTES);
+    if (!payload) return;
+    const fact = cleanText(payload.fact, 500).replace(/\s+/g, ' ');
+    if (fact.length < 3) {
+      return sendJson(res, 400, { error: 'Memory fact ezhudhu da (konjam clear-a, 3 letters mela).' });
+    }
+    if (SENSITIVE_PATTERN.test(fact)) {
+      return sendJson(res, 400, { error: 'PIN/OTP/password/API key maari secret-a memory-la save panna mudiyaadhu da.' });
+    }
+    const memory = loadMemory();
+    if (!memory.facts.some((f) => f.toLowerCase() === fact.toLowerCase())) {
+      memory.facts.push(fact);
+      memory.facts = memory.facts.slice(-50);
+      saveMemory(memory);
+    }
+    return sendJson(res, 201, { facts: loadMemory().facts });
   }
   if (req.method === 'DELETE' && url.pathname === '/api/memory') {
     saveMemory({ facts: [] });
     return sendJson(res, 200, { ok: true, facts: [] });
   }
   const match = url.pathname.match(/^\/api\/memory\/(\d+)$/);
-  if (match && req.method === 'DELETE') {
+  if (match && (req.method === 'PUT' || req.method === 'DELETE')) {
     const index = Number(match[1]);
     const memory = loadMemory();
     if (index < 0 || index >= memory.facts.length) {
       return sendJson(res, 404, { error: 'Memory-la andha number illa da, list refresh pannu.', facts: memory.facts });
     }
-    memory.facts.splice(index, 1);
+    if (req.method === 'DELETE') {
+      memory.facts.splice(index, 1);
+      saveMemory(memory);
+      return sendJson(res, 200, { ok: true, facts: memory.facts });
+    }
+    const payload = await parseJsonBody(req, res, MAX_BODY_BYTES);
+    if (!payload) return;
+    const fact = cleanText(payload.fact, 500).replace(/\s+/g, ' ');
+    if (fact.length < 3) {
+      return sendJson(res, 400, { error: 'Memory fact ezhudhu da (konjam clear-a, 3 letters mela).', facts: memory.facts });
+    }
+    if (SENSITIVE_PATTERN.test(fact)) {
+      return sendJson(res, 400, { error: 'PIN/OTP/password/API key maari secret-a memory-la save panna mudiyaadhu da.', facts: memory.facts });
+    }
+    memory.facts[index] = fact;
     saveMemory(memory);
     return sendJson(res, 200, { ok: true, facts: memory.facts });
+  }
+  return sendJson(res, 404, { error: 'Page kedakkala da.' });
+}
+
+async function handleTasks(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/tasks') {
+    const tasks = loadTasks().map(publicTask).reverse(); // newest first
+    return sendJson(res, 200, { tasks });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/tasks') {
+    const payload = await parseJsonBody(req, res, MAX_BODY_BYTES);
+    if (!payload) return;
+    const created = createBackgroundTask(payload);
+    if (!created.ok) return sendJson(res, created.status, { error: created.error });
+    return sendJson(res, 201, { task: created.task });
+  }
+  const actionMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/(cancel|retry)$/);
+  if (actionMatch && req.method === 'POST') {
+    const id = decodeURIComponent(actionMatch[1]);
+    if (actionMatch[2] === 'cancel') {
+      const task = cancelBackgroundTask(id);
+      if (!task) return sendJson(res, 404, { error: 'Andha task kedakkala da, list refresh pannu.' });
+      return sendJson(res, 200, { ok: true, task });
+    }
+    const retried = retryBackgroundTask(id);
+    if (!retried.ok) {
+      return sendJson(res, retried.status, { error: retried.error, task: retried.task || null });
+    }
+    return sendJson(res, 200, { ok: true, task: retried.task });
+  }
+  const match = url.pathname.match(/^\/api\/tasks\/([^/]+)$/);
+  if (match && req.method === 'GET') {
+    const task = loadTasks().find((t) => t.id === decodeURIComponent(match[1]));
+    if (!task) return sendJson(res, 404, { error: 'Andha task kedakkala da, list refresh pannu.' });
+    return sendJson(res, 200, { task: publicTask(task) });
+  }
+  if (match && req.method === 'DELETE') {
+    if (!deleteBackgroundTask(decodeURIComponent(match[1]))) {
+      return sendJson(res, 404, { error: 'Andha task kedakkala da, list refresh pannu.' });
+    }
+    return sendJson(res, 200, { ok: true, tasks: loadTasks().map(publicTask).reverse() });
+  }
+  return sendJson(res, 404, { error: 'Page kedakkala da.' });
+}
+
+/* Full personal-data export / delete (Phase 1). Export is the user's own
+ * data in plain JSON for backup; it never includes keys or Google tokens. */
+async function handleData(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/data/export') {
+    return sendJson(res, 200, {
+      exportedAt: new Date().toISOString(),
+      memory: { facts: loadMemory().facts },
+      notes: loadNotes(),
+      reminders: loadReminders(),
+      tasks: loadTasks().map(publicTask),
+    });
+  }
+  if (req.method === 'DELETE' && url.pathname === '/api/data') {
+    const payload = await parseJsonBody(req, res, MAX_BODY_BYTES);
+    if (!payload) return;
+    if (payload.confirm !== 'DELETE') {
+      return sendJson(res, 400, {
+        error: 'Delete confirm panna "DELETE" nu exact-a anuppu da. Onnum delete pannala.',
+      });
+    }
+    const counts = {
+      memory: loadMemory().facts.length,
+      notes: loadNotes().length,
+      reminders: loadReminders().length,
+      tasks: loadTasks().length,
+    };
+    // Stop any running task first so it cannot write a result back.
+    Array.from(taskControllers.values()).forEach((c) => c.abort());
+    saveMemory({ facts: [] });
+    saveNotes([]);
+    saveReminders([]);
+    saveTasks([]);
+    let googleDisconnected = false;
+    if (googleAuth.hasTokens()) {
+      await googleAuth.disconnectGoogle();
+      googleDisconnected = true;
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      deleted: Object.assign({}, counts, { googleDisconnected }),
+      counts,
+      googleDisconnected,
+    });
   }
   return sendJson(res, 404, { error: 'Page kedakkala da.' });
 }
@@ -1871,15 +2274,25 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(res, 200, { ok: true, service: 'hb', name: 'HB', mode: aiMode() === 'none' ? 'setup-needed' : aiMode(), aiConnected: aiMode() !== 'none' });
+      return sendJson(res, 200, { ok: true, service: 'hb', name: 'HB', phase: 'phase-1', mode: aiMode() === 'none' ? 'setup-needed' : aiMode(), aiConnected: aiMode() !== 'none' });
     }
     if (req.method === 'GET' && url.pathname === '/api/status') {
       const mode = aiMode();
       const connections = googleAuth.connectionStatus();
+      const allTasks = loadTasks();
       return sendJson(res, 200, {
         ok: true,
         service: 'hb',
         name: 'HB',
+        phase: 'phase-1',
+        encryption: encryptedStore.encryptionStatus(),
+        tasksCount: allTasks.length,
+        backgroundTasks: {
+          total: allTasks.length,
+          queued: allTasks.filter((t) => t.status === 'queued').length,
+          running: allTasks.filter((t) => t.status === 'running').length,
+          note: 'Background task server-la run aagum. Render free server sleep aana task pause aagum, wake aanadhum continue aagum; restart aana running task oru thadava requeue aagum. Storage ephemeral, data reset aagalam.',
+        },
         aiConnected: mode !== 'none',
         mode: mode === 'none' ? 'setup-needed' : mode,
         model: aiModelName(),
@@ -1931,7 +2344,13 @@ const server = http.createServer(async (req, res) => {
       return await handleReminders(req, res, url);
     }
     if (url.pathname === '/api/memory' || url.pathname.startsWith('/api/memory/')) {
-      return handleMemory(req, res, url);
+      return await handleMemory(req, res, url);
+    }
+    if (url.pathname === '/api/tasks' || url.pathname.startsWith('/api/tasks/')) {
+      return await handleTasks(req, res, url);
+    }
+    if (url.pathname === '/api/data' || url.pathname.startsWith('/api/data/')) {
+      return await handleData(req, res, url);
     }
     if (req.method === 'GET' && url.pathname === '/api/connections') {
       return sendJson(res, 200, Object.assign({ ok: true }, googleAuth.connectionStatus()));
@@ -1966,8 +2385,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) {
+  recoverTasksOnRestart();
   server.listen(PORT, () => {
-    console.log('HB server running on port ' + PORT + ' (mode: ' + aiMode() + ')');
+    console.log('HB server running on port ' + PORT + ' (mode: ' + aiMode() + ', phase-1)');
   });
 }
 
@@ -1981,6 +2401,16 @@ module.exports = {
   videoCostEstimate, validateVideoPayload, buildVideoRequest,
   parseVideoResponse, decodeVideoBase64, videoErrorResponse, videoRateLimited,
   validateFreeScriptPayload, freeScriptPrompt, parseFreeScriptResponse,
+  encryptJson: encryptedStore.encryptJson,
+  decryptJson: encryptedStore.decryptJson,
+  deriveKey: encryptedStore.deriveKey,
+  encryptionStatus: encryptedStore.encryptionStatus,
+  isEncryptedEnvelope: encryptedStore.isEncryptedEnvelope,
+  readEncryptedJsonFile: encryptedStore.readEncryptedJsonFile,
+  writeEncryptedJsonFile: encryptedStore.writeEncryptedJsonFile,
+  createBackgroundTask, cancelBackgroundTask, retryBackgroundTask,
+  deleteBackgroundTask, recoverTasksOnRestart, setTaskRunnerForTests,
+  loadTasks, publicTask,
   buildGoogleAuthUrl: googleAuth.buildGoogleAuthUrl,
   googleConfigured: googleAuth.googleConfigured,
   connectionStatus: googleAuth.connectionStatus,

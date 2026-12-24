@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 PORT="${TEST_PORT:-3456}"
 PORT2=$((PORT + 1))
 export PORT
-unset GEMINI_API_KEY AI_API_KEY VIDEO_MODEL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET
+unset GEMINI_API_KEY AI_API_KEY VIDEO_MODEL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET DATA_ENCRYPTION_KEY
 TEST_DATA_DIR="$(mktemp -d)"
 export BHAVA_DATA_DIR="$TEST_DATA_DIR"
 FAIL=0
@@ -193,6 +193,77 @@ assert(freeJson.totalSeconds === 30 && freeJson.scenes.reduce((a, s) => a + s.se
 const freeSplit = m.parseFreeScriptResponse('Loop na marubadi seiyuradhu.\nFor loop example paaru.\nIppo nee try pannu da.', freeOk);
 assert(freeSplit && freeSplit.scenes.length === 3 && freeSplit.totalSeconds === 30, 'free parse fallback text split');
 assert(m.parseFreeScriptResponse('', freeOk) === null, 'free parse empty -> null, no fake script');
+// Phase 1: encryption roundtrip (AES-256-GCM), key derivation, no plaintext
+const enc = m.encryptJson({ facts: ['enakku Java pidikkum'] }, 'smoke-test-passphrase');
+assert(m.isEncryptedEnvelope(enc) && enc.algorithm === 'AES-256-GCM', 'encryption envelope AES-256-GCM');
+assert(!JSON.stringify(enc).includes('Java pidikkum'), 'ciphertext has no plaintext fact');
+assert(m.decryptJson(enc, 'smoke-test-passphrase').facts[0] === 'enakku Java pidikkum', 'encryption roundtrip');
+let wrongKeyThrew = false;
+try { m.decryptJson(enc, 'wrong-passphrase'); } catch (e) { wrongKeyThrew = true; }
+assert(wrongKeyThrew, 'wrong key cannot decrypt');
+assert(m.deriveKey(Buffer.alloc(32, 7).toString('base64')).length === 32, 'deriveKey base64 32B');
+assert(m.deriveKey('a'.repeat(64)).length === 32, 'deriveKey hex 64');
+assert(m.deriveKey('oru passphrase').length === 32, 'deriveKey passphrase hashed');
+const encStatus = m.encryptionStatus();
+assert(encStatus.atRest === true && encStatus.algorithm === 'AES-256-GCM', 'encryption status atRest');
+assert(encStatus.keySource === 'generated-file', 'encryption status generated-file without env key');
+assert(typeof encStatus.warning === 'string' && encStatus.warning.length > 10, 'encryption status warning');
+assert(!JSON.stringify(encStatus).includes('smoke-test'), 'encryption status exposes no key');
+// Plaintext file migration on load
+const fs = require('fs'); const path = require('path');
+const migFile = path.join(process.env.BHAVA_DATA_DIR, 'migration-test.json');
+fs.writeFileSync(migFile, JSON.stringify({ notes: [{ id: 'x1', title: 'plain note' }] }));
+const migLoaded = m.readEncryptedJsonFile(migFile, { migrate: true });
+assert(migLoaded.notes[0].title === 'plain note', 'plaintext file loads before migration');
+const migRaw = fs.readFileSync(migFile, 'utf8');
+assert(migRaw.includes('hbEncrypted') && !migRaw.includes('plain note'), 'plaintext migrated to encrypted envelope');
+fs.unlinkSync(migFile);
+
+// Phase 1: background task create/cancel/retry with a mock runner (no AI key)
+(async () => {
+  const waitFor = async (fn, name) => {
+    for (let i = 0; i < 100; i++) {
+      if (fn()) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert(false, name);
+    return false;
+  };
+  m.setTaskRunnerForTests((task, signal) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve('late result, ignore pannanum'), 5000);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      const e = new Error('aborted'); e.name = 'AbortError'; reject(e);
+    }, { once: true });
+  }));
+  const created = m.createBackgroundTask({ title: 'Mock task', prompt: 'mock prompt seiyu', mode: 'java' });
+  assert(created.ok && created.status === 201 && created.task.status === 'queued', 'mock task created queued');
+  assert(created.task.progress === 0 && created.task.attempts === 0, 'mock task progress/attempts start');
+  const taskId = created.task.id;
+  await waitFor(() => (m.loadTasks().find((t) => t.id === taskId) || {}).status === 'running', 'mock task reaches running');
+  const runningTask = m.loadTasks().find((t) => t.id === taskId);
+  assert(runningTask.progress > 0 && runningTask.attempts === 1 && runningTask.startedAt, 'running task progress/attempts/startedAt');
+  const cancelled = m.cancelBackgroundTask(taskId);
+  assert(cancelled.status === 'cancelled' && cancelled.finishedAt, 'mock task cancelled');
+  await new Promise((r) => setTimeout(r, 200));
+  const afterCancel = m.loadTasks().find((t) => t.id === taskId);
+  assert(afterCancel.status === 'cancelled' && !afterCancel.result, 'cancelled task late result ignored');
+  // tasks.json on disk is encrypted (prompt not in plaintext)
+  const tasksRaw = fs.readFileSync(path.join(process.env.BHAVA_DATA_DIR, 'tasks.json'), 'utf8');
+  assert(tasksRaw.includes('hbEncrypted') && !tasksRaw.includes('mock prompt'), 'tasks file encrypted at rest');
+
+  m.setTaskRunnerForTests(async () => 'Mock result da, velai mudinjiduchu.');
+  const retried = m.retryBackgroundTask(taskId);
+  assert(retried.ok && retried.task.status === 'queued', 'cancelled task retry requeues');
+  await waitFor(() => (m.loadTasks().find((t) => t.id === taskId) || {}).status === 'completed', 'retried task completes');
+  const doneTask = m.loadTasks().find((t) => t.id === taskId);
+  assert(doneTask.progress === 100 && doneTask.result.includes('Mock result'), 'completed task progress 100 + result');
+  assert(doneTask.attempts === 2 && doneTask.finishedAt, 'completed task attempts 2 + finishedAt');
+  assert(m.deleteBackgroundTask(taskId) === true, 'mock task deleted');
+  assert(!m.loadTasks().some((t) => t.id === taskId), 'deleted task gone from list');
+  m.setTaskRunnerForTests(null);
+})().catch((err) => { console.log('FAIL: mock task test error: ' + err.message); process.exitCode = 1; });
+
 NODE
 
 node server.js > /tmp/hb-test.log 2>&1 &
@@ -216,6 +287,12 @@ check "status notes tool connected" "$STATUS" '"id":"notes","name":"Notes","conn
 check "status gmail not connected no oauth" "$STATUS" '"id":"gmail","name":"Gmail (read-only)","connected":false,"configured":false'
 check "status instagram not connected" "$STATUS" '"id":"instagram","name":"Instagram","connected":false'
 check "status browser-computer false" "$STATUS" '"id":"browser-computer"'
+check "status phase phase-1" "$STATUS" '"phase":"phase-1"'
+check "status encryption atRest" "$STATUS" '"encryption":{"atRest":true,"algorithm":"AES-256-GCM","keySource":"generated-file"'
+check "status encryption warning" "$STATUS" 'DATA_ENCRYPTION_KEY set pannala'
+check "status tasksCount" "$STATUS" '"tasksCount":'
+check "status background-tasks tool" "$STATUS" '"id":"background-tasks"'
+check "status data-encryption tool" "$STATUS" '"id":"data-encryption"'
 
 FRONTEND=$(curl -s "http://127.0.0.1:$PORT/")
 check "frontend title HB" "$FRONTEND" '<title>HB</title>'
@@ -231,13 +308,18 @@ check "privacy disconnect delete" "$PRIVACY" 'Disconnect Google'
 check "privacy ai video paid" "$PRIVACY" 'Paid AI Video'
 check "privacy ai video 30 minutes" "$PRIVACY" '30 minutes'
 check "privacy free slideshow" "$PRIVACY" 'Free Slideshow Video'
+check "privacy encryption AES" "$PRIVACY" 'AES-256-GCM'
+check "privacy background tasks" "$PRIVACY" 'background task'
+check "privacy delete all data" "$PRIVACY" 'Delete all data'
 TERMS=$(curl -s "http://127.0.0.1:$PORT/terms"); echo "$TERMS" | head -c 200; echo
 check "terms page title" "$TERMS" 'Terms'
 check "terms ai can be wrong" "$TERMS" '100% correct'
 check "terms no sale no ads" "$TERMS" 'not sold'
 check "terms ai video cost" "$TERMS" 'AI Video cost'
 check "terms never auto-charge" "$TERMS" 'never auto-generates or auto-charges'
-for label in 'Chat' 'Study' 'Java' 'Cyber Safe Lab' 'Aptitude/CoCubes' 'Mood' 'Project' 'Web Search' 'AI Video' 'FREE' 'Free Slideshow Video' 'Free Video Generate pannu' '1080p best' 'Vertical Reels/Shorts' 'Paid AI Video' 'Paid video, cost puriyudhu, generate pannu' 'free tier illa' '100% free real AI video API illa' 'Google Flow' 'MediaRecorder' 'freeVideoCanvas' 'paidVideoDetails' 'Photo/File Analyse' 'Notes' 'Reminders/Tasks' 'Memory' 'Tools/Connections' 'Settings/About' 'Connect Google' '/auth/google/start' 'Export'; do
+check "terms background tasks" "$TERMS" 'Background tasks'
+check "terms encryption not backup" "$TERMS" 'encryption is not a backup'
+for label in 'Chat' 'Study' 'Java' 'Cyber Safe Lab' 'Aptitude/CoCubes' 'Mood' 'Project' 'Web Search' 'AI Video' 'FREE' 'Free Slideshow Video' 'Free Video Generate pannu' '1080p best' 'Vertical Reels/Shorts' 'Paid AI Video' 'Paid video, cost puriyudhu, generate pannu' 'free tier illa' '100% free real AI video API illa' 'Google Flow' 'MediaRecorder' 'freeVideoCanvas' 'paidVideoDetails' 'Photo/File Analyse' 'Notes' 'Reminders/Tasks' 'Memory' 'Tools/Connections' 'Settings/About' 'Connect Google' '/auth/google/start' 'Export' 'Background Tasks' 'panel-tasks' 'taskCreateBtn' 'Stop' 'stopBtn' 'Retry pannu' 'memoryAddBtn' 'Memory export' 'dataExportBtn' 'Ella data-vum export' 'dataDeleteBtn' 'DELETE' 'AES-256-GCM' 'Render free server sleep'; do
   check "frontend menu: $label" "$FRONTEND" "$label"
 done
 check_not "frontend no Muse branding" "$FRONTEND" 'Muse'
@@ -359,6 +441,107 @@ check_not "memory delete one index" "$MEMORY_DEL" 'enakku Java pidikkum'
 check "memory other fact stays" "$MEMORY_DEL" 'Tanglish pidikkum'
 MEMORY_CLEAR=$(curl -s -X DELETE "http://127.0.0.1:$PORT/api/memory"); echo "$MEMORY_CLEAR"
 check "memory clear all" "$MEMORY_CLEAR" '"facts":[]'
+
+
+echo "--- Phase 1: memory CRUD + export (encrypted at rest)"
+MEM_POST=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/memory" -H 'Content-Type: application/json' \
+  -d '{"fact":"Phase1 memory fact unique123"}'); echo "$MEM_POST"
+check "memory POST 201" "$MEM_POST" '201'
+check "memory POST fact saved" "$MEM_POST" 'Phase1 memory fact unique123'
+MEM_PUT=$(curl -s -X PUT "http://127.0.0.1:$PORT/api/memory/0" -H 'Content-Type: application/json' \
+  -d '{"fact":"Phase1 memory edited unique456"}'); echo "$MEM_PUT"
+check "memory PUT edit" "$MEM_PUT" 'Phase1 memory edited unique456'
+check_not "memory PUT old fact gone" "$MEM_PUT" 'unique123'
+MEM_BAD=$(curl -s -w '\n%{http_code}' -X PUT "http://127.0.0.1:$PORT/api/memory/99" -H 'Content-Type: application/json' \
+  -d '{"fact":"illaadha index"}'); echo "$MEM_BAD"
+check "memory PUT bad index 404" "$MEM_BAD" '404'
+MEM_SECRET=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/memory" -H 'Content-Type: application/json' \
+  -d '{"fact":"en password idhu dhaan"}'); echo "$MEM_SECRET"
+check "memory POST secret rejected 400" "$MEM_SECRET" '400'
+MEM_EXPORT_HEADERS=$(curl -s -i "http://127.0.0.1:$PORT/api/memory/export"); echo "$MEM_EXPORT_HEADERS"
+check "memory export download header" "$MEM_EXPORT_HEADERS" 'attachment; filename="hb-memory.json"'
+check "memory export has fact" "$MEM_EXPORT_HEADERS" 'Phase1 memory edited unique456'
+check "memory export exportedAt" "$MEM_EXPORT_HEADERS" '"exportedAt"'
+MEMORY_FILE_RAW=$(cat "$TEST_DATA_DIR/memory.json")
+check "memory file encrypted envelope" "$MEMORY_FILE_RAW" 'hbEncrypted'
+check_not "memory file no plaintext fact" "$MEMORY_FILE_RAW" 'unique456'
+KEY_MODE=$(stat -c '%a' "$TEST_DATA_DIR/.data-encryption-key")
+check "generated key file mode 600" "$KEY_MODE" '600'
+curl -s -X DELETE "http://127.0.0.1:$PORT/api/memory/0" > /dev/null
+MEMORY_AFTER_DEL=$(curl -s "http://127.0.0.1:$PORT/api/memory"); echo "$MEMORY_AFTER_DEL"
+check "memory delete index empties" "$MEMORY_AFTER_DEL" '"facts":[]'
+
+echo "--- Phase 1: background tasks over HTTP (no key = honest setup-needed fail)"
+TASK_BAD=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/tasks" -H 'Content-Type: application/json' \
+  -d '{"title":"empty","prompt":""}'); echo "$TASK_BAD"
+check "task empty prompt 400" "$TASK_BAD" '400'
+TASK_CREATE=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/tasks" -H 'Content-Type: application/json' \
+  -d '{"title":"Java notes task","prompt":"Java loops notes ready pannu","mode":"java"}'); echo "$TASK_CREATE"
+check "task create 201" "$TASK_CREATE" '201'
+check "task create title" "$TASK_CREATE" 'Java notes task'
+TASK_ID=$(printf '%s' "$TASK_CREATE" | head -n 1 | python3 -c "import sys,json; print(json.load(sys.stdin)['task']['id'])")
+TASK_STATUS=""
+for i in $(seq 1 50); do
+  TASK_GET=$(curl -s "http://127.0.0.1:$PORT/api/tasks/$TASK_ID")
+  TASK_STATUS=$(json_field "$TASK_GET" 'd["task"]["status"]')
+  [ "$TASK_STATUS" = "failed" ] && break
+  sleep 0.2
+done
+echo "$TASK_GET"
+check "no-key task fails honestly" "$TASK_STATUS" 'failed'
+check "no-key task setup-needed error" "$TASK_GET" 'setup-needed'
+check "task attempts 1" "$TASK_GET" '"attempts":1'
+check "task finishedAt set" "$TASK_GET" '"finishedAt":"'
+TASK_LIST=$(curl -s "http://127.0.0.1:$PORT/api/tasks"); echo "$TASK_LIST"
+check "task list has task" "$TASK_LIST" 'Java notes task'
+TASK_RETRY=$(curl -s -X POST "http://127.0.0.1:$PORT/api/tasks/$TASK_ID/retry"); echo "$TASK_RETRY"
+check "task retry requeues" "$TASK_RETRY" '"status":"queued"'
+TASK_STATUS=""
+for i in $(seq 1 50); do
+  TASK_GET=$(curl -s "http://127.0.0.1:$PORT/api/tasks/$TASK_ID")
+  TASK_STATUS=$(json_field "$TASK_GET" 'd["task"]["status"]')
+  [ "$TASK_STATUS" = "failed" ] && break
+  sleep 0.2
+done
+check "retried no-key task fails again" "$TASK_STATUS" 'failed'
+check "task attempts 2 after retry" "$TASK_GET" '"attempts":2'
+TASK_CANCEL_DONE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/tasks/$TASK_ID/cancel"); echo "$TASK_CANCEL_DONE"
+check "cancel finished task idempotent" "$TASK_CANCEL_DONE" '"status":"failed"'
+TASKS_FILE_RAW=$(cat "$TEST_DATA_DIR/tasks.json")
+check "tasks file encrypted envelope" "$TASKS_FILE_RAW" 'hbEncrypted'
+check_not "tasks file no plaintext prompt" "$TASKS_FILE_RAW" 'Java loops notes'
+
+echo "--- Phase 1: data export + delete all"
+curl -s -X POST "http://127.0.0.1:$PORT/api/memory" -H 'Content-Type: application/json' \
+  -d '{"fact":"data export fact"}' > /dev/null
+curl -s -X POST "http://127.0.0.1:$PORT/api/notes" -H 'Content-Type: application/json' \
+  -d '{"title":"Export note","body":"export body"}' > /dev/null
+curl -s -X POST "http://127.0.0.1:$PORT/api/reminders" -H 'Content-Type: application/json' \
+  -d '{"title":"Export reminder","dueText":"naalaikku"}' > /dev/null
+DATA_EXPORT=$(curl -s "http://127.0.0.1:$PORT/api/data/export"); echo "$DATA_EXPORT"
+check "data export exportedAt" "$DATA_EXPORT" '"exportedAt"'
+check "data export memory fact" "$DATA_EXPORT" 'data export fact'
+check "data export note" "$DATA_EXPORT" 'Export note'
+check "data export reminder" "$DATA_EXPORT" 'Export reminder'
+check "data export task" "$DATA_EXPORT" 'Java notes task'
+check_not "data export no encryption key" "$DATA_EXPORT" 'hbEncrypted'
+DATA_DELETE_BAD=$(curl -s -w '\n%{http_code}' -X DELETE "http://127.0.0.1:$PORT/api/data" -H 'Content-Type: application/json' \
+  -d '{"confirm":"yes"}'); echo "$DATA_DELETE_BAD"
+check "data delete wrong confirm 400" "$DATA_DELETE_BAD" '400'
+DATA_STILL=$(curl -s "http://127.0.0.1:$PORT/api/data/export")
+check "data stays after wrong confirm" "$DATA_STILL" 'Export note'
+DATA_DELETE=$(curl -s -X DELETE "http://127.0.0.1:$PORT/api/data" -H 'Content-Type: application/json' \
+  -d '{"confirm":"DELETE"}'); echo "$DATA_DELETE"
+check "data delete ok" "$DATA_DELETE" '"ok":true'
+check "data delete counts memory" "$DATA_DELETE" '"memory":1'
+check "data delete counts notes" "$DATA_DELETE" '"notes":1'
+check "data delete counts tasks" "$DATA_DELETE" '"tasks":1'
+check "data delete google not connected flag" "$DATA_DELETE" '"googleDisconnected":false'
+DATA_AFTER=$(curl -s "http://127.0.0.1:$PORT/api/data/export"); echo "$DATA_AFTER"
+check_not "data gone after delete" "$DATA_AFTER" 'Export note'
+check "data export empty facts after delete" "$DATA_AFTER" '"facts":[]'
+TASK_404=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$PORT/api/tasks/$TASK_ID"); echo "$TASK_404"
+check "task gone after data delete 404" "$TASK_404" '404'
 
 echo "--- Connections disconnected (no OAuth env)"
 CONNECTIONS=$(curl -s "http://127.0.0.1:$PORT/api/connections"); echo "$CONNECTIONS"

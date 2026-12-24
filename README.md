@@ -33,10 +33,104 @@ API list (Android app-um idhe API dhaan use pannum):
 - `GET /api/video/file/:id` (`?download=1` download) — paid video, server memory-la ~30 nimisham mattum
 - `GET/POST /api/notes`, `PUT/DELETE /api/notes/:id` — notes CRUD
 - `GET/POST /api/reminders`, `PUT/DELETE /api/reminders/:id` — reminders/tasks CRUD
-- `GET /api/memory`, `DELETE /api/memory` (ellame clear), `DELETE /api/memory/:index` (onnu delete)
+- `GET/POST /api/memory`, `PUT/DELETE /api/memory/:index`, `DELETE /api/memory`, `GET /api/memory/export` — Phase 1 memory CRUD + export
+- `POST/GET /api/tasks`, `GET/DELETE /api/tasks/:id`, `POST /api/tasks/:id/cancel|retry` — Phase 1 background tasks
+- `GET /api/data/export`, `DELETE /api/data` (`{confirm:"DELETE"}`) — Phase 1 data export/delete
 - `GET /api/connections` — Google/Instagram connect status (token/secret varadhu)
 - `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/google/disconnect` — Google OAuth
 - `GET /api/gmail/recent?q=`, `GET /api/drive/files?q=`, `GET /api/calendar/upcoming` — connect aanadhum mattum, read-only
+
+## Phase 1 — Background Tasks, Memory, Encryption, Data export/delete
+
+Phase 1-la pudhusa vandhadhu (pazhaya features ellame apdiye irukku, HB peru/logo/CSS maarala):
+
+- **🧵 Background Tasks**: periya AI velaiya queue-la kodu, server background-la seiyum.
+  Progress bar, result, **Cancel / Retry / Delete** irukku. Oru nerathula oru task dhaan run aagum.
+- **🧠 Memory**: fact **add / edit / delete / clear / JSON export** ellame Memory panel-laye.
+  Chat-la `Remember: ...` pazhaya vazhiyum work aagum.
+- **🔐 Encryption at rest (AES-256-GCM)**: memory, notes, reminders, background tasks,
+  Google tokens ellame server file-la encrypted-a dhaan save aagum. Pazhaya plaintext file
+  irundha first load-laye encrypted-a maaridum (migration).
+- **⬇ Data export / 🗑 Delete all**: Settings-la ella data-vum oru JSON-a export pannalam.
+  `DELETE` nu type panni confirm panna memory/notes/reminders/tasks ellame delete aagum,
+  Google-um disconnect aagum.
+- **Chat**: Bhava yosikirapo **⏹ Stop** button (reply-a naduvula niruthalam), fail aana
+  error bubble-la **↻ Retry** button varum.
+
+### Phase 1 API (Android app-um idhe dhaan use pannum)
+
+- `GET /api/memory` → `{ facts }` · `POST /api/memory {fact}` → 201 `{ facts }`
+- `PUT /api/memory/:index {fact}` · `DELETE /api/memory/:index` · `DELETE /api/memory` (ellame clear)
+- `GET /api/memory/export` → JSON file download (`hb-memory.json`)
+- `POST /api/tasks {title, prompt, mode}` → 201 `{ task }` · `GET /api/tasks` → `{ tasks }` (pudhusudhu first)
+- `GET /api/tasks/:id` → `{ task }` · `POST /api/tasks/:id/cancel` · `POST /api/tasks/:id/retry` · `DELETE /api/tasks/:id`
+- Task fields: `id, title, prompt, mode, status (queued|running|completed|failed|cancelled),
+  progress (0-100), result, error, attempts, createdAt, updatedAt, startedAt, finishedAt`
+- `GET /api/data/export` → `{ exportedAt, memory:{facts}, notes, reminders, tasks }`
+- `DELETE /api/data {confirm:"DELETE"}` → delete aanadhu counts + Google disconnect status
+- `GET /api/status` la `phase:"phase-1"`, `encryption:{atRest, algorithm, keySource, warning}`, `tasksCount` varum.
+
+### DATA_ENCRYPTION_KEY setup (neeeye pannanum, mukkiyam)
+
+> ⚠️ **Indha key-a yaarkittayum solladha, chat-layum anuppadha, GitHub-layum podadha.**
+> Key-a marandha illa maathina, pazhaya encrypted data padikka mudiyaadhu.
+
+1. Un laptop-la random key generate pannu: `openssl rand -base64 32`
+   (base64 32 bytes, illa 64-char hex, illa neelamana passphrase — moonume work aagum,
+   aana random key dhaan best).
+2. Render → `bhava-ai-server` service → **Environment** → `DATA_ENCRYPTION_KEY` add panni
+   andha value-a neeeye podu. Save + deploy pannu.
+3. Key set pannalana server oru **generated key file** (`data/.data-encryption-key`, 0600)
+   vechu encrypt pannum — aana Render free disk **ephemeral**, restart aana key-um data-vum
+   pogalam. Adhaan Render-la env key set pandradhu mukkiyam. `GET /api/status` la
+   `encryption.keySource` paatha theriyum (`env` illa `generated-file`).
+
+### Render free honest limits (tasks + data)
+
+- Render free server **sleep** aagum (idle-na). Sleep apo background task **pause** aagum,
+  yaarachum page open panni server wake aanadhum dhaan continue aagum. Adhaan task
+  "background"-naalum server thoongina velai nikkum — idhu free plan limit.
+- Storage **ephemeral**: restart/redeploy aana memory/notes/reminders/tasks/Google connect
+  reset aagalam. Encryption idha thadukkaadhu; adhu file-a padikira vera aal kitta irundhu
+  mattum dhaan kaapaathum. Mukkiyamana data-ku **Settings → export** backup vechuko.
+- Server restart apo `running`-la irundha task **oru thadava marubadiyum queue** aagum
+  (requeue once). Marubadiyum interrupt aana `failed` nu kaattum, nee **Retry** tap pannalam.
+- Permanent storage venumna later database (eg Postgres) + paid/always-on hosting venum;
+  Phase 1-la adhu illa.
+
+### Phase 1 demo epdi try pandradhu
+
+1. **Memory**: Menu → 🧠 Memory → fact add pannu (eg `Enakku Java pidikkum`) → Edit panni
+   maathu → ⬇ Memory export download pannu → chat-la `Memory list kaattu` nu kelu.
+2. **Background Task**: Menu → 🧵 Background Tasks → prompt kodu
+   (eg `Java loops full notes example-oda ready pannu`, mode Java) → Start pannu →
+   progress paaru, vera panel poitu vandhalum result inga irukkum.
+   Run aagumpo **Cancel** try pannu, apram **Retry** tap panna marubadiyum run aagum.
+   AI key illana task honest-a `setup-needed` nu fail aagum, fake result varadhu.
+3. **Chat Stop/Retry**: chat-la kelvi kelu, Bhava yosikirapo **⏹ Stop** tap pannu →
+   error bubble-la **↻ Retry** varum.
+4. **Data**: Settings → ⬇ Ella data-vum export (JSON download aagum) →
+   delete try panna first export backup edu, apram `DELETE` type panni delete pannu,
+   counts kaattum.
+
+### Model choice: Gemini API vs open-weight GPU (cost / quality note)
+
+HB ippo **Gemini API** use pannudhu. Reason simple:
+
+- **Cost**: Gemini free quota-la start pannalam, use panna alavukku dhaan quota/bill.
+  Open-weight model-a (eg Llama/Qwen) sondhama run panna **GPU server rent** venum —
+  Render free-la GPU kedayaadhu, GPU machine vaadaga maasam periya selavu, use pannalanaalum
+  bill varum. College project / personal use-ku adhu waste.
+- **Quality**: Tanglish chat, Java/study explanation, Web Search grounding (sources-oda),
+  photo analyse — idhellam Gemini API-la ready-a kedakkum. Chinna open-weight model
+  CPU-la slow-um, Tanglish/search/photo quality kammi-yum irukkum.
+- **Speed/maintenance**: API-na server sleep-la irundhu wake aanadhum reply varum;
+  sondha GPU-na model load/cold-start, updates, security ellame neeeye paakanum.
+- **Trade-off honest-a**: chat/task prompt Google Gemini-ku pogum (Privacy page paaru),
+  quota mudinja reply nikkum. Data full-a un server-laye irukkanum-na later open-weight
+  option paakkalam, aana cost + quality-la ippo Gemini dhaan correct choice.
+  Venumna `AI_API_KEY` vechu OpenAI-compatible provider-um maathalam (web search/photo
+  analyse Gemini-la dhaan varum).
 
 ## Local-la run pandradhu (un laptop-la)
 
@@ -101,7 +195,7 @@ OpenAI-compatible API use panna virumbina, `GEMINI_API_KEY` ku badhila `AI_API_K
 ## Tools status (honest-a)
 
 Menu-la ellame irukku: Chat, Study, Java, Cyber Safe Lab, Aptitude/CoCubes, Mood, Project,
-Web Search, AI Video (FREE badge), Photo/File Analyse, Notes, Reminders/Tasks, Memory, Tools/Connections, Settings/About.
+Web Search, AI Video (FREE badge), Photo/File Analyse, Notes, Reminders/Tasks, Background Tasks, Memory, Tools/Connections, Settings/About.
 Mobile-la ☰ menu tap panna sidebar varum.
 
 - **Web Search**: Gemini Google Search grounding. Answer-oda real `sources` list varum.

@@ -10,9 +10,10 @@
  * Environment himself. Secrets and tokens are never logged or returned.
  *
  * Tokens live server-side only in data/google-tokens.json (gitignored,
- * file mode 0600). Render free storage is ephemeral, so a restart/redeploy
- * can drop the connection and Harish reconnects. Encrypting the token file
- * at rest is a later step before any public/multi-user use.
+ * file mode 0600), encrypted at rest with AES-256-GCM (Phase 1, see
+ * encrypted-store.js; old plaintext token files migrate on load).
+ * Render free storage is ephemeral, so a restart/redeploy can drop the
+ * connection and Harish reconnects.
  *
  * Instagram: official-only placeholder. No password, no scraping, no fake
  * connect. Personal saved posts / DMs / followers are not available through
@@ -23,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const encryptedStore = require('./encrypted-store');
 
 const DATA_DIR = process.env.BHAVA_DATA_DIR || path.join(__dirname, 'data');
 const TOKENS_FILE = path.join(DATA_DIR, 'google-tokens.json');
@@ -93,18 +95,17 @@ function consumeOAuthState(state) {
 /* ---------------- Token store (server-side only) ---------------- */
 
 function loadTokens() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(TOKENS_FILE, 'utf8'));
-    if (parsed && (parsed.access_token || parsed.refresh_token)) return parsed;
-  } catch (err) {
-    // Not connected yet.
-  }
+  const parsed = encryptedStore.readEncryptedJsonFile(TOKENS_FILE, { migrate: true });
+  if (parsed && (parsed.access_token || parsed.refresh_token)) return parsed;
   return null;
 }
 
 function saveTokens(tokens) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(TOKENS_FILE, JSON.stringify(tokens, null, 2), { encoding: 'utf8', mode: 0o600 });
+  encryptedStore.writeEncryptedJsonFile(TOKENS_FILE, tokens);
+}
+
+function hasTokens() {
+  return Boolean(loadTokens());
 }
 
 function clearTokens() {
@@ -352,6 +353,8 @@ module.exports = {
   createOAuthState,
   consumeOAuthState,
   loadTokens,
+  hasTokens,
+  clearTokens,
   connectionStatus,
   exchangeCodeForTokens,
   disconnectGoogle,

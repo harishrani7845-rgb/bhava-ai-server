@@ -16,9 +16,12 @@
  *   connected only when a token is really stored on the server.
  * - Instagram is never connected in this version (official API limits).
  * - Browser / computer actions are not in this server.
- * - Notes / reminders / memory are JSON files on the server. Render free
- *   storage is ephemeral: a restart/redeploy can reset them until a
- *   permanent database is connected later.
+ * - Phase 1: background tasks (queued AI jobs), memory add/edit/export,
+ *   full data export/delete, AES-256-GCM encryption at rest.
+ * - Notes / reminders / memory / tasks are encrypted JSON files on the
+ *   server. Render free storage is ephemeral and the server sleeps when
+ *   idle: tasks pause while it sleeps, and a restart/redeploy can reset
+ *   data until a permanent database is connected later.
  */
 
 function toolStatus(aiConnected, mode, connections) {
@@ -43,7 +46,7 @@ function toolStatus(aiConnected, mode, connections) {
     : googleConfigured
       ? 'OAuth setup ready da, Tools/Connections-la Connect Google tap panni permission kodu'
       : 'Innum connect pannala da. Google Cloud OAuth setup panni Render-la GOOGLE_CLIENT_ID / SECRET set panna dhaan connect panna mudiyum (steps Tools/Connections-la irukku)';
-  const ephemeralNote = 'Server-la save aagum. Render free restart/redeploy aana reset aagalam, permanent database later';
+  const ephemeralNote = 'Server-la encrypted-a (AES-256-GCM) save aagum. Render free restart/redeploy aana reset aagalam, permanent database later';
   return [
     { id: 'chat', name: 'Chat (Tanglish Bhava)', connected: true },
     { id: 'ai-brain', name: 'AI brain (Gemini / OpenAI-compatible)', connected: Boolean(aiConnected), note: aiConnected ? 'Server key vechu connect aagiduchu' : 'Render Environment-la key set pannu, demo/fake answer varadhu' },
@@ -54,6 +57,9 @@ function toolStatus(aiConnected, mode, connections) {
     { id: 'notes', name: 'Notes', connected: true, note: ephemeralNote },
     { id: 'reminders', name: 'Reminders / Tasks', connected: true, note: ephemeralNote },
     { id: 'memory', name: 'Memory (remember / forget / list)', connected: true, note: ephemeralNote },
+    { id: 'background-tasks', name: 'Background Tasks', connected: true, note: 'Long AI velai queue-la run aagum, progress/cancel/retry irukku. Render free server sleep aana task pause aagum; restart aana running task oru thadava requeue aagum. ' + ephemeralNote },
+    { id: 'data-encryption', name: 'Data encryption (AES-256-GCM)', connected: true, note: 'Memory/notes/reminders/tasks/Google tokens server-la encrypted-a save aagum. DATA_ENCRYPTION_KEY Render-la set pannina dhaan key restart-la-yum safe; illana generated key file-um ephemeral dhaan.' },
+    { id: 'data-export-delete', name: 'Data export / delete all', connected: true, note: 'Settings-la memory/notes/reminders/tasks JSON export pannalam, DELETE confirm panni ellame delete + Google disconnect pannalam.' },
     { id: 'gmail', name: 'Gmail (read-only)', connected: googleConnected, configured: googleConfigured, note: oauthNote },
     { id: 'calendar', name: 'Google Calendar (read-only)', connected: googleConnected, configured: googleConfigured, note: oauthNote },
     { id: 'drive', name: 'Google Drive (metadata read-only)', connected: googleConnected, configured: googleConfigured, note: oauthNote },
@@ -65,7 +71,8 @@ function toolStatus(aiConnected, mode, connections) {
 const FEATURES = [
   'chat', 'study', 'java', 'cyber-safe-lab', 'aptitude-cocubes', 'mood', 'project',
   'web-search', 'photo-file-analyse', 'ai-video', 'free-slideshow-video',
-  'notes', 'reminders', 'memory',
+  'notes', 'reminders', 'memory', 'background-tasks',
+  'encrypted-data', 'data-export', 'data-delete',
   'tools-status', 'export-chat', 'voice-input', 'voice-reply', 'copy-share',
 ];
 
