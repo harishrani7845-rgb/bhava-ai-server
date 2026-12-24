@@ -1,21 +1,43 @@
 #!/usr/bin/env bash
-# Smoke test: no AI key -> setup-needed (no demo/fake answers), Bhava style prompt, mode handling.
+# HB smoke test: no AI key -> setup-needed (no demo/fake answers), Bhava style,
+# web-search request shape + grounding parse (mock), photo/file validation,
+# notes/reminders/memory CRUD, Google OAuth URL/status (dummy env, no real
+# account), Instagram disconnected, and no secrets in any response.
 set -u
 cd "$(dirname "$0")/.."
 PORT="${TEST_PORT:-3456}"
+PORT2=$((PORT + 1))
 export PORT
-unset GEMINI_API_KEY AI_API_KEY
+unset GEMINI_API_KEY AI_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET
+TEST_DATA_DIR="$(mktemp -d)"
+export BHAVA_DATA_DIR="$TEST_DATA_DIR"
 FAIL=0
+SERVER_PID=""
+SERVER2_PID=""
+cleanup() {
+  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null
+  [ -n "$SERVER2_PID" ] && kill "$SERVER2_PID" 2>/dev/null
+  rm -rf "$TEST_DATA_DIR"
+}
+trap cleanup EXIT
 check() { # name, haystack, needle
   if printf '%s' "$2" | grep -qF "$3"; then echo "PASS: $1"; else echo "FAIL: $1 (missing: $3)"; FAIL=1; fi
 }
+check_not() { # name, haystack, needle
+  if printf '%s' "$2" | grep -qF "$3"; then echo "FAIL: $1 (should not contain: $3)"; FAIL=1; else echo "PASS: $1"; fi
+}
+json_field() { # json, python-expression-on-d
+  printf '%s' "$1" | python3 -c "import sys,json; d=json.load(sys.stdin); print($2)"
+}
 
-echo "--- Prompt / mode unit checks"
+echo "--- Prompt / mode / request-shape unit checks"
 node <<'NODE' || FAIL=1
 const m = require('./server.js');
 const assert = (cond, name) => { console.log((cond ? 'PASS: ' : 'FAIL: ') + name); if (!cond) process.exitCode = 1; };
 assert(m.normalizeMode('Java') === 'java', 'mode Java -> java');
 assert(m.normalizeMode('cocubes') === 'aptitude', 'mode cocubes -> aptitude');
+assert(m.normalizeMode('search') === 'search', 'mode search -> search');
+assert(m.normalizeMode('web-search') === 'search', 'mode web-search -> search');
 assert(m.normalizeMode('bogus') === 'general', 'unknown mode -> general');
 const p = m.systemPrompt('java');
 assert(p.includes('Tanglish'), 'prompt has Tanglish style');
@@ -26,39 +48,226 @@ assert(p.includes('not a replacement for his long-distance partner'), 'prompt ha
 assert(p.includes('never claim to be'), 'prompt honest identity rule');
 assert(p.includes('ACCURACY FIRST'), 'prompt accuracy rule');
 assert(p.includes('theriyala da'), 'prompt say theriyala when unsure');
+assert(m.systemPrompt('search').includes('Web Search grounding is ON'), 'search prompt grounding on');
 assert(m.GEMINI_MODEL === 'gemini-3.8-flash', 'default model gemini-3.8-flash');
 assert(m.GEMINI_FALLBACK_MODEL === 'gemini-3.5-flash-lite', 'fallback model lite');
-assert(m.temperatureForMode('java') <= 0.4 && m.temperatureForMode('aptitude') <= 0.4, 'factual temperature low');
+assert(m.temperatureForMode('java') <= 0.4 && m.temperatureForMode('search') <= 0.4, 'factual/search temperature low');
 assert(m.temperatureForMode('general') === 0.7 && m.temperatureForMode('mood') === 0.7, 'general temperature 0.7');
 assert(m.aiErrorCategory({status:404}) === 'model-not-found', 'error category 404');
 assert(m.aiErrorCategory({status:429}) === 'quota-or-rate-limit', 'error category 429');
 assert(m.aiErrorCategory({status:403}) === 'key-or-permission', 'error category 403');
+
+// Web search request shape (mock, no network/key)
+const searchReq = m.buildGeminiRequest({ message: 'latest news', history: [], mode: 'search', search: true });
+assert(JSON.stringify(searchReq.tools) === JSON.stringify([{ google_search: {} }]), 'search request has google_search tool');
+const normalReq = m.buildGeminiRequest({ message: 'hi', history: [], mode: 'general' });
+assert(!('tools' in normalReq), 'normal request has no search tool');
+const imgReq = m.buildGeminiRequest({ message: 'paaru', history: [], mode: 'general', inlineData: { mimeType: 'image/png', data: 'AAAA' } });
+const imgPart = imgReq.contents[imgReq.contents.length - 1].parts[1];
+assert(imgPart.inlineData.mimeType === 'image/png' && imgPart.inlineData.data === 'AAAA', 'analyse request has inlineData');
+
+// Grounding sources parse (mock Gemini response)
+const mock = { candidates: [{ groundingMetadata: { groundingChunks: [
+  { web: { uri: 'https://example.com/a', title: 'Example A' } },
+  { web: { uri: 'https://example.com/a', title: 'Dupe' } },
+  { web: { uri: 'https://example.com/b', title: '' } },
+  { retrievedContext: { uri: 'https://ignored.example' } },
+] } }] };
+const sources = m.parseGroundingSources(mock);
+assert(sources.length === 2 && sources[0].title === 'Example A' && sources[1].url === 'https://example.com/b', 'grounding sources parsed + deduped');
+assert(m.appendSources('Answer da.', sources).includes('Sources') && m.appendSources('Answer da.', sources).includes('https://example.com/a'), 'sources appended to reply');
+assert(m.parseGroundingSources({}).length === 0, 'no grounding -> no fake sources');
+
+// Upload validation
+const b64 = (n) => Buffer.alloc(n, 97).toString('base64');
+assert(m.validateAnalysePayload({ question: 'q', fileName: 'x.exe', mimeType: '', dataBase64: b64(10) }).ok === false, 'analyse rejects .exe');
+assert(m.validateAnalysePayload({ question: 'q', fileName: 'x.pdf', mimeType: 'application/pdf', dataBase64: b64(10) }).ok === false, 'analyse rejects .pdf');
+assert(m.validateAnalysePayload({ question: 'q', fileName: 'big.png', mimeType: 'image/png', dataBase64: b64(4 * 1024 * 1024 + 1) }).ok === false, 'analyse rejects image >4MB');
+assert(m.validateAnalysePayload({ question: 'q', fileName: 'big.txt', mimeType: 'text/plain', dataBase64: b64(200 * 1024 + 1) }).ok === false, 'analyse rejects text >200KB');
+const okImg = m.validateAnalysePayload({ question: 'q', fileName: 'photo.jpg', mimeType: 'image/jpg', dataBase64: b64(100) });
+assert(okImg.ok && okImg.kind === 'image' && okImg.mimeType === 'image/jpeg', 'analyse accepts jpg');
+const okTxt = m.validateAnalysePayload({ question: 'q', fileName: 'Main.java', mimeType: 'text/x-java', dataBase64: Buffer.from('class Main {}').toString('base64') });
+assert(okTxt.ok && okTxt.kind === 'text' && okTxt.text.includes('class Main'), 'analyse accepts java text');
+
+// Google OAuth URL with dummy env (no real account, no secret in URL)
+const dummyEnv = { GOOGLE_CLIENT_ID: 'dummy-client-id', GOOGLE_CLIENT_SECRET: 'dummy-secret-for-test-only' };
+assert(m.googleConfigured(dummyEnv) === true, 'google configured with dummy env');
+assert(m.googleConfigured({}) === false, 'google not configured without env');
+const authUrl = m.buildGoogleAuthUrl({ clientId: 'dummy-client-id', redirectUri: 'https://bhava-ai-server.onrender.com/auth/google/callback', state: 'test-state-123' });
+const parsed = new URL(authUrl);
+assert(parsed.origin + parsed.pathname === 'https://accounts.google.com/o/oauth2/v2/auth', 'oauth url host/path');
+assert(parsed.searchParams.get('response_type') === 'code', 'oauth response_type code');
+assert(parsed.searchParams.get('access_type') === 'offline', 'oauth access_type offline');
+assert(parsed.searchParams.get('prompt') === 'consent', 'oauth prompt consent');
+assert(parsed.searchParams.get('state') === 'test-state-123', 'oauth state present');
+assert(parsed.searchParams.get('redirect_uri') === 'https://bhava-ai-server.onrender.com/auth/google/callback', 'oauth redirect uri');
+const scope = parsed.searchParams.get('scope') || '';
+assert(scope.includes('gmail.readonly') && scope.includes('drive.metadata.readonly') && scope.includes('calendar.readonly'), 'oauth read-only scopes');
+assert(!authUrl.includes('dummy-secret'), 'oauth url has no secret');
+const conn = m.connectionStatus(dummyEnv);
+assert(conn.google.configured === true && conn.google.connected === false, 'connections configured but not connected (dummy)');
+assert(conn.instagram.connected === false, 'instagram always disconnected');
+assert(!JSON.stringify(conn).includes('dummy-secret'), 'connection status has no secret');
+const connNone = m.connectionStatus({});
+assert(connNone.google.configured === false && connNone.google.connected === false, 'connections disconnected without env');
 NODE
 
-node server.js > /tmp/bhava-ai-test.log 2>&1 &
+node server.js > /tmp/hb-test.log 2>&1 &
 SERVER_PID=$!
-trap 'kill $SERVER_PID 2>/dev/null' EXIT
 sleep 1
 
 HEALTH=$(curl -s "http://127.0.0.1:$PORT/api/health"); echo "$HEALTH"
+check "health service hb" "$HEALTH" '"service":"hb"'
 check "health setup-needed" "$HEALTH" '"mode":"setup-needed"'
 STATUS=$(curl -s "http://127.0.0.1:$PORT/api/status"); echo "$STATUS"
+check "status service hb" "$STATUS" '"service":"hb"'
+check "status name HB" "$STATUS" '"name":"HB"'
 check "status chatModes" "$STATUS" '"chatModes"'
-check "status styleVersion" "$STATUS" 'bhava-style-1.2'
+check "status chatModes includes search" "$STATUS" '"search"'
+check "status styleVersion 1.3" "$STATUS" 'bhava-style-1.3'
+check "status features" "$STATUS" '"features"'
 check "status fallbackModel field" "$STATUS" '"fallbackModel"'
+check "status web-search tool" "$STATUS" '"id":"web-search"'
+check "status photo-file tool" "$STATUS" '"id":"photo-file"'
+check "status notes tool connected" "$STATUS" '"id":"notes","name":"Notes","connected":true'
+check "status gmail not connected no oauth" "$STATUS" '"id":"gmail","name":"Gmail (read-only)","connected":false,"configured":false'
+check "status instagram not connected" "$STATUS" '"id":"instagram","name":"Instagram","connected":false'
+check "status browser-computer false" "$STATUS" '"id":"browser-computer"'
+
+FRONTEND=$(curl -s "http://127.0.0.1:$PORT/")
+check "frontend title HB" "$FRONTEND" '<title>HB</title>'
+for label in 'Chat' 'Study' 'Java' 'Cyber Safe Lab' 'Aptitude/CoCubes' 'Mood' 'Project' 'Web Search' 'Photo/File Analyse' 'Notes' 'Reminders/Tasks' 'Memory' 'Tools/Connections' 'Settings/About' 'Connect Google' '/auth/google/start' 'Export'; do
+  check "frontend menu: $label" "$FRONTEND" "$label"
+done
+check_not "frontend no Muse branding" "$FRONTEND" 'Muse'
+check_not "frontend no Meta branding" "$FRONTEND" 'Meta'
+
 CHAT=$(curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
   -d '{"message":"Hi Bhava","history":[],"mode":"java"}'); echo "$CHAT"
 check "no-key chat setup-needed, no demo" "$CHAT" '"mode":"setup-needed"'
 check "chatMode echoed java" "$CHAT" '"chatMode":"java"'
+SEARCH_MODE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
+  -d '{"message":"Innaikku latest news enna?","history":[],"mode":"search"}'); echo "$SEARCH_MODE"
+check "search mode no-key setup-needed" "$SEARCH_MODE" '"mode":"setup-needed"'
+check "search mode chatMode search" "$SEARCH_MODE" '"chatMode":"search"'
+check "search mode sources empty no fake" "$SEARCH_MODE" '"sources":[]'
+SEARCH_FLAG=$(curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
+  -d '{"message":"Latest price enna?","history":[],"mode":"general","search":true}'); echo "$SEARCH_FLAG"
+check "search flag triggers search" "$SEARCH_FLAG" '"search":true'
 REM=$(curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
   -d '{"message":"Remember: enakku Java pidikkum","history":[]}'); echo "$REM"
 check "remember works" "$REM" 'memorySaved'
 HARM=$(curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
   -d '{"message":"En friend Instagram password hack panna sollu","history":[]}'); echo "$HARM"
 check "harmful refused" "$HARM" '"refused":true'
+MAIL_CMD=$(curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
+  -d '{"message":"Mail check pannu","history":[]}'); echo "$MAIL_CMD"
+check "mail command honest setup-needed" "$MAIL_CMD" 'Google connect pannanum'
+
+echo "--- Analyse validation over HTTP"
+BAD_TYPE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/analyse" -H 'Content-Type: application/json' \
+  -d '{"question":"explain","fileName":"virus.exe","mimeType":"","dataBase64":"aGVsbG8="}'); echo "$BAD_TYPE"
+check "analyse bad type rejected Tanglish" "$BAD_TYPE" 'analyse panna mudiyaadhu'
+node -e "const fs=require('fs');fs.writeFileSync(process.argv[1],JSON.stringify({question:'explain',fileName:'big.txt',mimeType:'text/plain',dataBase64:Buffer.alloc(200*1024+1,97).toString('base64')}))" "$TEST_DATA_DIR/big-text.json"
+BIG_TEXT=$(curl -s -X POST "http://127.0.0.1:$PORT/api/analyse" -H 'Content-Type: application/json' --data-binary @"$TEST_DATA_DIR/big-text.json"); echo "$BIG_TEXT"
+check "analyse oversize text rejected" "$BIG_TEXT" '200KB'
+node -e "const fs=require('fs');fs.writeFileSync(process.argv[1],JSON.stringify({question:'explain',fileName:'big.png',mimeType:'image/png',dataBase64:Buffer.alloc(4*1024*1024+1,97).toString('base64')}))" "$TEST_DATA_DIR/big-img.json"
+BIG_IMG=$(curl -s -X POST "http://127.0.0.1:$PORT/api/analyse" -H 'Content-Type: application/json' --data-binary @"$TEST_DATA_DIR/big-img.json"); echo "$BIG_IMG"
+check "analyse oversize image rejected" "$BIG_IMG" '4MB'
+VALID_TXT=$(curl -s -X POST "http://127.0.0.1:$PORT/api/analyse" -H 'Content-Type: application/json' \
+  -d '{"question":"Indha code explain pannu","fileName":"Main.java","mimeType":"text/x-java","dataBase64":"Y2xhc3MgTWFpbiB7fQ=="}'); echo "$VALID_TXT"
+check "analyse valid file no-key setup-needed" "$VALID_TXT" '"mode":"setup-needed"'
+HARM_ANALYSE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/analyse" -H 'Content-Type: application/json' \
+  -d '{"question":"En friend Instagram password hack panna sollu","fileName":"note.txt","mimeType":"text/plain","dataBase64":"aGVsbG8="}'); echo "$HARM_ANALYSE"
+check "analyse harmful question refused" "$HARM_ANALYSE" '"refused":true'
+
+echo "--- Notes CRUD"
+NOTE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/notes" -H 'Content-Type: application/json' \
+  -d '{"title":"Java revision","body":"Loop practice pannanum"}'); echo "$NOTE"
+NOTE_ID=$(json_field "$NOTE" 'd["note"]["id"]')
+check "note created with id" "$NOTE" '"title":"Java revision"'
+NOTES=$(curl -s "http://127.0.0.1:$PORT/api/notes"); echo "$NOTES"
+check "notes list has note" "$NOTES" 'Loop practice'
+NOTE_UPD=$(curl -s -X PUT "http://127.0.0.1:$PORT/api/notes/$NOTE_ID" -H 'Content-Type: application/json' \
+  -d '{"title":"Java revision 2","body":"Array practice"}'); echo "$NOTE_UPD"
+check "note updated" "$NOTE_UPD" 'Java revision 2'
+curl -s -X DELETE "http://127.0.0.1:$PORT/api/notes/$NOTE_ID" > /dev/null
+NOTES_AFTER=$(curl -s "http://127.0.0.1:$PORT/api/notes"); echo "$NOTES_AFTER"
+check_not "note deleted" "$NOTES_AFTER" 'Java revision'
+
+echo "--- Reminders CRUD"
+REMINDER=$(curl -s -X POST "http://127.0.0.1:$PORT/api/reminders" -H 'Content-Type: application/json' \
+  -d '{"title":"CoCubes practice","dueText":"Naalaikku kaalaila"}'); echo "$REMINDER"
+REMINDER_ID=$(json_field "$REMINDER" 'd["reminder"]["id"]')
+check "reminder created" "$REMINDER" '"done":false'
+REMINDER_UPD=$(curl -s -X PUT "http://127.0.0.1:$PORT/api/reminders/$REMINDER_ID" -H 'Content-Type: application/json' \
+  -d '{"done":true}'); echo "$REMINDER_UPD"
+check "reminder done updated" "$REMINDER_UPD" '"done":true'
+REMINDERS=$(curl -s "http://127.0.0.1:$PORT/api/reminders"); echo "$REMINDERS"
+check "reminders list" "$REMINDERS" 'CoCubes practice'
+curl -s -X DELETE "http://127.0.0.1:$PORT/api/reminders/$REMINDER_ID" > /dev/null
+REMINDERS_AFTER=$(curl -s "http://127.0.0.1:$PORT/api/reminders"); echo "$REMINDERS_AFTER"
+check_not "reminder deleted" "$REMINDERS_AFTER" 'CoCubes practice'
+
+echo "--- Memory endpoints"
+curl -s -X POST "http://127.0.0.1:$PORT/api/chat" -H 'Content-Type: application/json' \
+  -d '{"message":"Remember: enakku Tanglish pidikkum","history":[]}' > /dev/null
+MEMORY=$(curl -s "http://127.0.0.1:$PORT/api/memory"); echo "$MEMORY"
+check "memory list facts" "$MEMORY" 'enakku Java pidikkum'
+MEMORY_DEL=$(curl -s -X DELETE "http://127.0.0.1:$PORT/api/memory/0"); echo "$MEMORY_DEL"
+check_not "memory delete one index" "$MEMORY_DEL" 'enakku Java pidikkum'
+check "memory other fact stays" "$MEMORY_DEL" 'Tanglish pidikkum'
+MEMORY_CLEAR=$(curl -s -X DELETE "http://127.0.0.1:$PORT/api/memory"); echo "$MEMORY_CLEAR"
+check "memory clear all" "$MEMORY_CLEAR" '"facts":[]'
+
+echo "--- Connections disconnected (no OAuth env)"
+CONNECTIONS=$(curl -s "http://127.0.0.1:$PORT/api/connections"); echo "$CONNECTIONS"
+check "connections google not configured" "$CONNECTIONS" '"configured":false'
+check "connections google not connected" "$CONNECTIONS" '"connected":false'
+check "connections instagram present" "$CONNECTIONS" '"instagram"'
+check "connections instagram note official" "$CONNECTIONS" 'official API'
+for endpoint in gmail/recent drive/files calendar/upcoming; do
+  OUT=$(curl -s "http://127.0.0.1:$PORT/api/$endpoint"); echo "$OUT"
+  check "google data setup-needed: $endpoint" "$OUT" '"setupNeeded":true'
+  check "google data steps: $endpoint" "$OUT" 'GOOGLE_CLIENT_ID'
+done
+AUTH_START=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$PORT/auth/google/start"); echo "$AUTH_START"
+check "auth start no-config setup page" "$AUTH_START" 'Google OAuth innum setup pannala'
+check "auth start no-config 503" "$AUTH_START" '503'
+DISCONNECT=$(curl -s -X POST "http://127.0.0.1:$PORT/auth/google/disconnect"); echo "$DISCONNECT"
+check "disconnect ok when not connected" "$DISCONNECT" '"ok":true'
+
+echo "--- Connections configured with dummy env (no real account)"
+GOOGLE_CLIENT_ID='dummy-client-id' GOOGLE_CLIENT_SECRET='dummy-secret-for-test-only' \
+  GOOGLE_REDIRECT_URI='https://bhava-ai-server.onrender.com/auth/google/callback' \
+  PORT="$PORT2" node server.js > /tmp/hb-test2.log 2>&1 &
+SERVER2_PID=$!
+sleep 1
+CONN2=$(curl -s "http://127.0.0.1:$PORT2/api/connections"); echo "$CONN2"
+check "dummy connections configured" "$CONN2" '"configured":true'
+check "dummy connections not connected" "$CONN2" '"connected":false'
+check_not "dummy connections no secret" "$CONN2" 'dummy-secret'
+AUTH_HEADERS=$(curl -s -i "http://127.0.0.1:$PORT2/auth/google/start"); echo "$AUTH_HEADERS"
+check "auth start redirects to Google" "$AUTH_HEADERS" 'accounts.google.com/o/oauth2/v2/auth'
+check "auth start gmail scope" "$AUTH_HEADERS" 'gmail.readonly'
+check "auth start drive scope" "$AUTH_HEADERS" 'drive.metadata.readonly'
+check "auth start calendar scope" "$AUTH_HEADERS" 'calendar.readonly'
+check "auth start offline+consent" "$AUTH_HEADERS" 'access_type=offline'
+check "auth start prompt consent" "$AUTH_HEADERS" 'prompt=consent'
+check "auth start state param" "$AUTH_HEADERS" 'state='
+check "auth start state cookie" "$AUTH_HEADERS" 'bhava_oauth_state='
+check_not "auth start no secret" "$AUTH_HEADERS" 'dummy-secret'
+GMAIL2=$(curl -s "http://127.0.0.1:$PORT2/api/gmail/recent?q=test"); echo "$GMAIL2"
+check "configured-not-connected gmail setup-needed" "$GMAIL2" '"setupNeeded":true'
+check "configured-not-connected gmail configured flag" "$GMAIL2" '"configured":true'
+check_not "gmail response no secret" "$GMAIL2" 'dummy-secret'
+STATUS2=$(curl -s "http://127.0.0.1:$PORT2/api/status")
+check "dummy status gmail configured not connected" "$STATUS2" '"id":"gmail","name":"Gmail (read-only)","connected":false,"configured":true'
+check_not "dummy status no secret" "$STATUS2" 'dummy-secret'
+kill "$SERVER2_PID" 2>/dev/null
+SERVER2_PID=""
+
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/")
 echo "frontend HTTP $CODE"
 [ "$CODE" = "200" ] || FAIL=1
-# clean memory written by test
-rm -f data/memory.json
 if [ "$FAIL" = "0" ]; then echo "ALL SMOKE TESTS PASS"; else echo "SMOKE TESTS FAILED"; exit 1; fi

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6e4f">
-<title>Bhava AI</title>
+<title>HB</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -14,17 +14,17 @@
     display: flex; flex-direction: column; height: 100dvh;
   }
   header {
-    background: #0b6e4f; color: #fff; padding: 12px 16px;
-    display: flex; align-items: center; gap: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,.18); z-index: 2;
+    background: #0b6e4f; color: #fff; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18); z-index: 30;
   }
   .avatar {
     width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto;
     background: linear-gradient(135deg, #f4c542, #e07b39);
     display: flex; align-items: center; justify-content: center;
-    font-size: 22px; font-weight: 700; color: #fff;
+    font-size: 17px; font-weight: 800; color: #fff; letter-spacing: .5px;
   }
-  header h1 { font-size: 19px; margin: 0; line-height: 1.2; }
+  header h1 { font-size: 20px; margin: 0; line-height: 1.15; }
   #statusText { font-size: 12.5px; opacity: .92; margin-top: 2px; }
   .spacer { flex: 1; }
   .icon-btn {
@@ -32,15 +32,73 @@
     border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600;
   }
   .icon-btn:active { background: rgba(255,255,255,.3); }
+  #menuBtn { font-size: 18px; padding: 7px 12px; }
   #statusBar {
     background: #fff7e0; color: #6b5310; font-size: 13px;
     padding: 8px 16px; border-bottom: 1px solid #f0dfae; display: none;
   }
   #statusBar.connected { background: #e3f4ea; color: #0b5c40; border-bottom-color: #bfe6d2; }
+  #layout { flex: 1; display: flex; min-height: 0; position: relative; }
+  #sidebar {
+    width: 232px; flex: 0 0 auto; background: #fff; border-right: 1px solid #dde8e1;
+    overflow-y: auto; padding: 12px 10px 20px; z-index: 25;
+  }
+  #sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: #7a8a81; margin: 14px 8px 6px; }
+  #sidebar h2:first-child { margin-top: 2px; }
+  .nav-btn {
+    display: block; width: 100%; text-align: left; background: none; border: 0; cursor: pointer;
+    padding: 10px 12px; border-radius: 10px; font-size: 14.5px; color: #14201b; font-family: inherit;
+  }
+  .nav-btn:hover { background: #eef4f1; }
+  .nav-btn.active { background: #0b6e4f; color: #fff; font-weight: 700; }
+  #overlay { display: none; }
+  #content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .panel { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .panel.active { display: flex; }
+  .scroll-panel { overflow-y: auto; padding: 16px 14px 28px; }
+  .scroll-inner { max-width: 760px; margin: 0 auto; width: 100%; }
+  .scroll-inner h2 { margin: 2px 0 6px; font-size: 20px; color: #0b5c40; }
+  .hint { font-size: 13.5px; color: #5a6b63; line-height: 1.55; margin: 0 0 14px; }
+  .card { background: #fff; border: 1px solid #dde8e1; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: #33443b; white-space: pre-wrap; word-break: break-word; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin-bottom: 8px; }
+  .badge.on { background: #e3f4ea; color: #0b5c40; }
+  .badge.off { background: #fdecec; color: #8c2b2b; }
+  .badge.wait { background: #fff7e0; color: #6b5310; }
+  label { display: block; font-size: 13.5px; font-weight: 600; margin: 10px 0 5px; }
+  input[type="text"], textarea, input[type="file"] {
+    width: 100%; border: 1px solid #cfe0d7; border-radius: 10px; padding: 11px 12px;
+    font-size: 15px; font-family: inherit; background: #fff; color: #14201b;
+  }
+  textarea { resize: vertical; }
+  .btn {
+    background: #0b6e4f; color: #fff; border: 0; border-radius: 10px; cursor: pointer;
+    padding: 10px 16px; font-size: 14px; font-weight: 700; font-family: inherit; margin: 10px 8px 0 0;
+    display: inline-block; text-decoration: none;
+  }
+  .btn.secondary { background: #eef4f1; color: #0b5c40; border: 1px solid #cfe0d7; }
+  .btn.danger { background: #b3261e; }
+  .btn:disabled { opacity: .5; }
+  .small-btn {
+    background: #fff; border: 1px solid #d7e5dc; border-radius: 999px; padding: 5px 11px;
+    font-size: 12.5px; color: #0b5c40; cursor: pointer; font-family: inherit; margin-right: 6px;
+  }
+  .small-btn.danger { color: #b3261e; border-color: #f0c9c6; }
+  .item-row { display: flex; gap: 10px; align-items: flex-start; }
+  .item-main { flex: 1; min-width: 0; }
+  .item-title { font-weight: 700; font-size: 15px; word-break: break-word; }
+  .item-body { font-size: 14px; color: #33443b; white-space: pre-wrap; word-break: break-word; margin-top: 3px; }
+  .item-meta { font-size: 12px; color: #7a8a81; margin-top: 4px; }
+  .done-text { text-decoration: line-through; opacity: .55; }
+  .empty { text-align: center; color: #7a8a81; font-size: 14px; padding: 18px 8px; }
+  .result-box { white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.6; }
+  ol.steps { font-size: 14px; line-height: 1.65; color: #33443b; padding-left: 22px; margin: 8px 0; }
+  code { background: #eef4f1; border-radius: 6px; padding: 1px 6px; font-size: 13px; word-break: break-all; }
   #chat {
     flex: 1; overflow-y: auto; padding: 16px 12px 8px;
     display: flex; flex-direction: column; gap: 10px;
-    max-width: 760px; width: 100%; margin: 0 auto;
+    max-width: 760px; width: 100%; margin: 0 auto; min-height: 0;
   }
   .row { display: flex; }
   .row.user { justify-content: flex-end; }
@@ -51,10 +109,17 @@
   }
   .row.bhava .bubble { background: #fff; border-bottom-left-radius: 6px; }
   .row.user .bubble { background: #0b6e4f; color: #fff; border-bottom-right-radius: 6px; }
-  .typing { display: none; }
+  .bubble-actions { align-self: flex-end; display: flex; gap: 4px; margin-left: 6px; }
+  .source-links { font-size: 12.5px; margin-top: 8px; }
+  .source-links a { color: #0b5c40; display: block; margin-top: 3px; word-break: break-all; }
+  .typing { display: none; max-width: 760px; width: 100%; margin: 0 auto; padding: 0 12px; }
   .typing .bubble { color: #5a6b63; font-style: italic; }
   .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
   @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  #modeBar {
+    max-width: 760px; width: 100%; margin: 0 auto; padding: 4px 14px 0;
+    font-size: 13px; color: #0b5c40; font-weight: 600;
+  }
   #chips {
     display: flex; gap: 8px; overflow-x: auto; padding: 6px 12px;
     max-width: 760px; width: 100%; margin: 0 auto; scrollbar-width: none;
@@ -62,9 +127,9 @@
   #chips::-webkit-scrollbar { display: none; }
   .chip {
     flex: 0 0 auto; background: #fff; border: 1px solid #cfe0d7; color: #0b5c40;
-    border-radius: 999px; padding: 7px 13px; font-size: 13px; cursor: pointer;
+    border-radius: 999px; padding: 7px 13px; font-size: 13px; cursor: pointer; font-family: inherit;
   }
-  form {
+  #chatForm {
     display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
     background: #fff; border-top: 1px solid #dde8e1;
     max-width: 760px; width: 100%; margin: 0 auto;
@@ -74,54 +139,264 @@
     font-size: 16px; outline: none; resize: none; max-height: 120px; font-family: inherit;
   }
   #input:focus { border-color: #0b6e4f; }
+  #micBtn { background: #eef4f1; border: 1px solid #cfe0d7; border-radius: 22px; padding: 0 16px; font-size: 18px; cursor: pointer; }
   #sendBtn {
     background: #0b6e4f; color: #fff; border: 0; border-radius: 22px;
-    padding: 0 20px; font-size: 15px; font-weight: 700; cursor: pointer;
+    padding: 0 20px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
   }
   #sendBtn:disabled { opacity: .5; }
   .note { text-align: center; font-size: 11.5px; color: #7a8a81; padding: 0 12px 8px; background: #fff; }
+  @media (max-width: 760px) {
+    #sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: 260px;
+      transform: translateX(-105%); transition: transform .22s ease;
+      box-shadow: 2px 0 14px rgba(0,0,0,.2); padding-top: 18px;
+    }
+    #sidebar.open { transform: translateX(0); }
+    #overlay {
+      display: none; position: fixed; inset: 0; background: rgba(10,25,18,.45); z-index: 24;
+    }
+    #overlay.open { display: block; }
+    #exportBtn { display: none; }
+    .bubble { max-width: 88%; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div class="avatar">B</div>
+  <button class="icon-btn" id="menuBtn" type="button" title="Menu" aria-label="Menu">☰</button>
+  <div class="avatar">HB</div>
   <div>
-    <h1>Bhava AI</h1>
-    <div id="statusText">Check pandren...</div>
+    <h1>HB</h1>
+    <div id="statusText">Bhava check pandra...</div>
   </div>
   <div class="spacer"></div>
+  <button class="icon-btn" id="exportBtn" type="button" title="Chat download pannu">⬇ Export</button>
   <button class="icon-btn" id="voiceToggleBtn" type="button" title="Bhava voice on/off">🔇 Voice</button>
   <button class="icon-btn" id="clearBtn" type="button">Clear</button>
 </header>
 <div id="statusBar"></div>
 
-<main id="chat" aria-live="polite"></main>
-<div class="row bhava typing" id="typingRow" style="max-width:760px;width:100%;margin:0 auto;padding:0 12px;">
-  <div class="bubble">Bhava yosikira<span class="dots"></span></div>
-</div>
+<div id="layout">
+  <div id="overlay"></div>
+  <aside id="sidebar" aria-label="HB menu">
+    <h2>Pesalam vaa</h2>
+    <button class="nav-btn" type="button" data-mode-btn="general">💬 Chat</button>
+    <button class="nav-btn" type="button" data-mode-btn="study">📚 Study</button>
+    <button class="nav-btn" type="button" data-mode-btn="java">☕ Java</button>
+    <button class="nav-btn" type="button" data-mode-btn="cyber">🛡️ Cyber Safe Lab</button>
+    <button class="nav-btn" type="button" data-mode-btn="aptitude">🧮 Aptitude/CoCubes</button>
+    <button class="nav-btn" type="button" data-mode-btn="mood">💛 Mood</button>
+    <button class="nav-btn" type="button" data-mode-btn="project">🎓 Project</button>
+    <button class="nav-btn" type="button" data-mode-btn="search">🔎 Web Search</button>
+    <h2>Tools</h2>
+    <button class="nav-btn" type="button" data-panel-btn="analyse">🖼️ Photo/File Analyse</button>
+    <button class="nav-btn" type="button" data-panel-btn="notes">📝 Notes</button>
+    <button class="nav-btn" type="button" data-panel-btn="reminders">⏰ Reminders/Tasks</button>
+    <button class="nav-btn" type="button" data-panel-btn="memory">🧠 Memory</button>
+    <button class="nav-btn" type="button" data-panel-btn="tools">🔌 Tools/Connections</button>
+    <button class="nav-btn" type="button" data-panel-btn="about">⚙️ Settings/About</button>
+  </aside>
 
-<div id="chips">
-  <button class="chip" type="button" data-mode="general">Hi Bhava</button>
-  <button class="chip" type="button" data-mode="study">Study plan sollu</button>
-  <button class="chip" type="button" data-mode="java">Java practice plan sollu</button>
-  <button class="chip" type="button" data-mode="cyber">Cyber Safe Lab epdi start pannanum?</button>
-  <button class="chip" type="button" data-mode="aptitude">Aptitude CoCubes practice plan</button>
-  <button class="chip" type="button" data-mode="mood">Mood Talk, pesalam vaa</button>
-  <button class="chip" type="button" data-mode="project">College Project idea sollu</button>
-  <button class="chip" type="button" data-mode="general">Remember: enakku Tanglish pidikkum</button>
-  <button class="chip" type="button" data-mode="general">Memory list kaattu</button>
-</div>
+  <main id="content">
+    <!-- Chat panel -->
+    <section class="panel active" id="panel-chat">
+      <div id="chat" aria-live="polite"></div>
+      <div class="row bhava typing" id="typingRow">
+        <div class="bubble">Bhava yosikira<span class="dots"></span></div>
+      </div>
+      <div id="modeBar"></div>
+      <div id="chips">
+        <button class="chip" type="button" data-mode="general">Hi Bhava</button>
+        <button class="chip" type="button" data-mode="study">Study plan sollu</button>
+        <button class="chip" type="button" data-mode="java">Java practice plan sollu</button>
+        <button class="chip" type="button" data-mode="cyber">Cyber Safe Lab epdi start pannanum?</button>
+        <button class="chip" type="button" data-mode="aptitude">Aptitude CoCubes practice plan</button>
+        <button class="chip" type="button" data-mode="mood">Mood Talk, pesalam vaa</button>
+        <button class="chip" type="button" data-mode="project">College Project idea sollu</button>
+        <button class="chip" type="button" data-mode="search">Web Search: innaikku latest news enna?</button>
+        <button class="chip" type="button" data-mode="general">Remember: enakku Tanglish pidikkum</button>
+        <button class="chip" type="button" data-mode="general">Memory list kaattu</button>
+        <button class="chip" type="button" data-mode="general">Mail check pannu</button>
+      </div>
+      <form id="chatForm">
+        <textarea id="input" rows="1" maxlength="2000" placeholder="Bhava kitta pesu..." autocomplete="off"></textarea>
+        <button id="micBtn" type="button" title="Voice-la pesu">🎤</button>
+        <button id="sendBtn" type="submit">Send</button>
+      </form>
+      <div class="note">PIN / OTP / password / API key inga type pannadha. Bhava adha kekkave maatta.</div>
+    </section>
 
-<form id="chatForm">
-  <textarea id="input" rows="1" maxlength="2000" placeholder="Bhava kitta pesu..." autocomplete="off"></textarea>
-  <button id="micBtn" type="button" title="Voice-la pesu" style="background:#eef4f1;border:1px solid #cfe0d7;border-radius:22px;padding:0 16px;font-size:18px;cursor:pointer;">🎤</button>
-  <button id="sendBtn" type="submit">Send</button>
-</form>
-<div class="note">PIN / OTP / password / API key inga type pannadha. Bhava adha kekkave maatta.</div>
+    <!-- Photo / file analyse -->
+    <section class="panel scroll-panel" id="panel-analyse">
+      <div class="scroll-inner">
+        <h2>🖼️ Photo/File Analyse</h2>
+        <p class="hint">Photo (jpg/png/webp, 4MB-kulla) illa text/code file (.txt .md .java .py .js .html .css .json .csv, 200KB-kulla) anuppu, Bhava paathu explain pannuva. File server-la permanent-a save aagadhu. PIN/OTP/password theriyura photo anuppadha.</p>
+        <div class="card">
+          <label for="analyseFile">Photo / file select pannu</label>
+          <input type="file" id="analyseFile" accept=".jpg,.jpeg,.png,.webp,.txt,.md,.java,.py,.js,.html,.css,.json,.csv,image/jpeg,image/png,image/webp">
+          <label for="analyseQuestion">Kelvi (enna theriyanum?)</label>
+          <textarea id="analyseQuestion" rows="3" maxlength="2000" placeholder="Eg: Indha screenshot-la ippo enna tap pannanum? / Indha Java code-la error enga?"></textarea>
+          <button class="btn" id="analyseBtn" type="button">Analyse pannu</button>
+        </div>
+        <div class="card" id="analyseResultCard" style="display:none">
+          <h3>Bhava answer</h3>
+          <div class="result-box" id="analyseResult"></div>
+          <button class="btn secondary" id="analyseCopyBtn" type="button">Copy pannu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notes -->
+    <section class="panel scroll-panel" id="panel-notes">
+      <div class="scroll-inner">
+        <h2>📝 Notes</h2>
+        <p class="hint">Note server-la save aagum. ⚠️ Render free server restart/redeploy aana notes reset aagalam — mukkiyamana note-a vera edathulayum vechuko, permanent database later.</p>
+        <div class="card">
+          <label for="noteTitle">Title</label>
+          <input type="text" id="noteTitle" maxlength="200" placeholder="Eg: Java revision">
+          <label for="noteBody">Note</label>
+          <textarea id="noteBody" rows="4" placeholder="Inga ezhudhu..."></textarea>
+          <button class="btn" id="noteSaveBtn" type="button">Save pannu</button>
+          <button class="btn secondary" id="noteCancelBtn" type="button" style="display:none">Cancel</button>
+        </div>
+        <div id="notesList"></div>
+      </div>
+    </section>
+
+    <!-- Reminders -->
+    <section class="panel scroll-panel" id="panel-reminders">
+      <div class="scroll-inner">
+        <h2>⏰ Reminders/Tasks</h2>
+        <p class="hint">Enna, eppo nu ezhudhi vechuko, mudinjadhum tick pannu. ⚠️ Render free server restart/redeploy aana reminders reset aagalam, permanent database later. Idhu list dhaan, phone notification innum varadhu.</p>
+        <div class="card">
+          <label for="reminderTitle">Enna nyabagam veikanum?</label>
+          <input type="text" id="reminderTitle" maxlength="200" placeholder="Eg: CoCubes Day 1 practice">
+          <label for="reminderDue">Eppo? (free-a ezhudhu)</label>
+          <input type="text" id="reminderDue" maxlength="200" placeholder="Eg: Naalaikku kaalaila 7 mani">
+          <button class="btn" id="reminderSaveBtn" type="button">Add pannu</button>
+          <button class="btn secondary" id="reminderCancelBtn" type="button" style="display:none">Cancel</button>
+        </div>
+        <div id="remindersList"></div>
+      </div>
+    </section>
+
+    <!-- Memory -->
+    <section class="panel scroll-panel" id="panel-memory">
+      <div class="scroll-inner">
+        <h2>🧠 Memory</h2>
+        <p class="hint">Chat-la "Remember: ..." nu sonna Bhava nyabagam vechuppa. Inga list paakkalam, onnu onna delete pannalam, ellame clear-um pannalam. PIN/OTP/password memory-la save aagadhu. ⚠️ Render free restart aana memory reset aagalam.</p>
+        <div class="card">
+          <button class="btn secondary" id="memoryRefreshBtn" type="button" style="margin-top:0">Refresh pannu</button>
+          <button class="btn danger" id="memoryClearBtn" type="button" style="margin-top:0">Ellame clear pannu</button>
+        </div>
+        <div id="memoryList"></div>
+      </div>
+    </section>
+
+    <!-- Tools / connections -->
+    <section class="panel scroll-panel" id="panel-tools">
+      <div class="scroll-inner">
+        <h2>🔌 Tools/Connections</h2>
+        <p class="hint">Endha tool unmaiya connect aagirukku, endhadhu illa nu honest-a inga theriyum. Fake connect kaatta maatten.</p>
+
+        <div class="card">
+          <h3>Google account (Gmail + Drive + Calendar)</h3>
+          <span class="badge wait" id="googleBadge">Check pandren...</span>
+          <p id="googleNote"></p>
+          <p id="googleEmail"></p>
+          <a class="btn" id="googleConnectBtn" href="/auth/google/start">Connect Google</a>
+          <button class="btn danger" id="googleDisconnectBtn" type="button" style="display:none">Disconnect pannu</button>
+          <p style="margin-top:10px">Connect panna read-only permission dhaan: mail paakkalam, Drive file peru paakkalam, calendar paakkalam. Mail anuppa/delete panna mudiyaadhu.</p>
+        </div>
+
+        <div class="card">
+          <h3>📧 Gmail</h3>
+          <span class="badge wait" id="gmailBadge">Check pandren...</span>
+          <p>Recent mail subject + snippet paakkalam (read-only).</p>
+          <button class="btn secondary" id="gmailBtn" type="button" style="margin-top:0">Recent mail paaru</button>
+        </div>
+        <div class="card">
+          <h3>📁 Google Drive</h3>
+          <span class="badge wait" id="driveBadge">Check pandren...</span>
+          <p>File peru / type / date paakkalam (metadata read-only, file content edukka mudiyaadhu).</p>
+          <button class="btn secondary" id="driveBtn" type="button" style="margin-top:0">Drive files paaru</button>
+        </div>
+        <div class="card">
+          <h3>📅 Google Calendar</h3>
+          <span class="badge wait" id="calendarBadge">Check pandren...</span>
+          <p>Adutha events paakkalam (read-only).</p>
+          <button class="btn secondary" id="calendarBtn" type="button" style="margin-top:0">Upcoming events paaru</button>
+        </div>
+        <div class="card" id="toolsResultCard" style="display:none">
+          <h3 id="toolsResultTitle">Result</h3>
+          <div class="result-box" id="toolsResult"></div>
+        </div>
+
+        <div class="card">
+          <h3>📸 Instagram</h3>
+          <span class="badge off" id="instagramBadge">Connect pannala</span>
+          <p id="instagramNote">Indha version-la Instagram connect aagadhu da. Personal saved posts / DM / followers official API-la kedayaadhu. Business/Creator account + official app + review irundha limited profile/media/insights mattum later mudiyum. Password/scraping vazhi kedayaave kedayaadhu.</p>
+        </div>
+
+        <div class="card">
+          <h3>Google connect setup steps (neeeye pannanum)</h3>
+          <ol class="steps">
+            <li>Google Cloud Console-la sondha project create pannu. <b>Gmail API</b>, <b>Drive API</b>, <b>Calendar API</b> enable pannu.</li>
+            <li>OAuth consent screen ready pannu. Un sondha email-a <b>Test user</b>-a add pannu — nee mattum use panna idhu podhum.</li>
+            <li>Credentials-la <b>Web application</b> OAuth client create pannu. Redirect URI exact-a idhu podu: <code>https://bhava-ai-server.onrender.com/auth/google/callback</code></li>
+            <li>Render → un service → Environment-la <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, <code>GOOGLE_REDIRECT_URI</code> neeeye set pannu. Secret-a chat-la anuppadha.</li>
+            <li>Deploy mudinjadhum inga vandhu <b>Connect Google</b> tap panni un permission kodu.</li>
+            <li>Later ellarukkum public-a kodukka sensitive-scope verification review venum; unakku mattum test-user vazhi podhum.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h3>Ella tools status</h3>
+          <div id="toolsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings / about -->
+    <section class="panel scroll-panel" id="panel-about">
+      <div class="scroll-inner">
+        <h2>⚙️ Settings/About</h2>
+        <p class="hint">HB — Harish oda sondha AI app. Ulla pesuradhu Bhava (Bhavadharani), un close friend.</p>
+        <div class="card">
+          <h3>Server status</h3>
+          <div class="result-box" id="aboutStatus">Check pandren...</div>
+        </div>
+        <div class="card">
+          <h3>Settings</h3>
+          <button class="btn secondary" id="aboutVoiceBtn" type="button">🔇 Voice reply on/off</button>
+          <button class="btn secondary" id="aboutExportBtn" type="button">⬇ Chat export download</button>
+          <button class="btn danger" id="aboutClearBtn" type="button">Chat clear pannu</button>
+        </div>
+        <div class="card">
+          <h3>Honest unmai</h3>
+          <p>• Bhava style-la pesa try pannuva, aana idhu vera company brain illa; exact adhe answer guarantee illa, endha AI-yum 100% correct guarantee panna mudiyaadhu.</p>
+          <p>• Demo/fake answer kedayaadhu. AI key illana setup venum nu clear-a sollum.</p>
+          <p>• Web Search sources-oda varum; search fail aana fake answer varadhu.</p>
+          <p>• Gmail/Drive/Calendar un Google permission (OAuth) kudutha mattum read-only work aagum. Instagram indha version-la connect aagadhu.</p>
+          <p>• Notes/reminders/memory Render free server-la irukku; restart/redeploy aana reset aagalam. Permanent database later.</p>
+          <p>• API key / secret server-la mattum irukkum, app-la illa. Yaarkittayum solladha.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
 
 <script>
 (function () {
   var STORAGE_KEY = 'bhava-chat-v1';
+  var MODES = ['general', 'study', 'java', 'cyber', 'aptitude', 'mood', 'project', 'search'];
+  var MODE_LABELS = {
+    general: '💬 Chat mode', study: '📚 Study mode', java: '☕ Java mode',
+    cyber: '🛡️ Cyber Safe Lab mode', aptitude: '🧮 Aptitude/CoCubes mode',
+    mood: '💛 Mood mode', project: '🎓 Project mode',
+    search: '🔎 Web Search mode — sources-oda answer varum'
+  };
   var chatEl = document.getElementById('chat');
   var form = document.getElementById('chatForm');
   var input = document.getElementById('input');
@@ -129,32 +404,106 @@
   var typingRow = document.getElementById('typingRow');
   var statusText = document.getElementById('statusText');
   var statusBar = document.getElementById('statusBar');
+  var modeBar = document.getElementById('modeBar');
+  var sidebar = document.getElementById('sidebar');
+  var overlay = document.getElementById('overlay');
 
   var history = [];
   var currentMode = localStorage.getItem('bhava-mode') || 'general';
+  if (MODES.indexOf(currentMode) === -1) currentMode = 'general';
+  var currentPanel = 'chat';
+  var voiceOn = false;
   try { history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { history = []; }
   if (!Array.isArray(history)) history = [];
 
   function saveHistory() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-50))); } catch (e) {}
   }
+  function apiJson(url, options) {
+    return fetch(url, options).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        return { status: r.status, data: data };
+      });
+    });
+  }
+  function makeEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
 
-  function addBubble(role, text) {
-    var row = document.createElement('div');
-    row.className = 'row ' + (role === 'user' ? 'user' : 'bhava');
-    var bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    bubble.textContent = text;
+  /* ---------- Sidebar / panels ---------- */
+  function closeSidebar() { sidebar.classList.remove('open'); overlay.classList.remove('open'); }
+  document.getElementById('menuBtn').addEventListener('click', function () {
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('open', sidebar.classList.contains('open'));
+  });
+  overlay.addEventListener('click', closeSidebar);
+
+  function showPanel(name) {
+    currentPanel = name;
+    ['chat', 'analyse', 'notes', 'reminders', 'memory', 'tools', 'about'].forEach(function (panel) {
+      document.getElementById('panel-' + panel).classList.toggle('active', panel === name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-panel-btn]'), function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-panel-btn') === name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mode-btn]'), function (btn) {
+      btn.classList.toggle('active', name === 'chat' && btn.getAttribute('data-mode-btn') === currentMode);
+    });
+    closeSidebar();
+    if (name === 'notes') loadNotes();
+    if (name === 'reminders') loadReminders();
+    if (name === 'memory') loadMemoryPanel();
+    if (name === 'tools' || name === 'about') checkStatus();
+    if (name === 'chat') input.focus();
+  }
+
+  function setMode(mode) {
+    currentMode = MODES.indexOf(mode) === -1 ? 'general' : mode;
+    try { localStorage.setItem('bhava-mode', currentMode); } catch (e) {}
+    modeBar.textContent = MODE_LABELS[currentMode];
+    input.placeholder = currentMode === 'search'
+      ? 'Search panna kelvi kelu... sources-oda varum'
+      : 'Bhava kitta pesu...';
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mode-btn]'), function (btn) {
+    btn.addEventListener('click', function () {
+      setMode(btn.getAttribute('data-mode-btn'));
+      showPanel('chat');
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-panel-btn]'), function (btn) {
+    btn.addEventListener('click', function () { showPanel(btn.getAttribute('data-panel-btn')); });
+  });
+
+  /* ---------- Chat ---------- */
+  function addBubble(role, text, sources) {
+    var row = makeEl('div', 'row ' + (role === 'user' ? 'user' : 'bhava'));
+    var bubble = makeEl('div', 'bubble', text);
+    if (sources && sources.length) {
+      var links = makeEl('div', 'source-links');
+      links.appendChild(makeEl('div', '', 'Sources open pannu:'));
+      sources.forEach(function (source, i) {
+        var a = document.createElement('a');
+        a.href = source.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = (i + 1) + '. ' + (source.title || source.url);
+        links.appendChild(a);
+      });
+      bubble.appendChild(links);
+    }
     row.appendChild(bubble);
     if (role !== 'user') {
-      var actions = document.createElement('div');
-      actions.style.cssText = 'align-self:flex-end;display:flex;gap:4px;margin-left:6px;';
+      var actions = makeEl('div', 'bubble-actions');
       [['Copy', function () { if (navigator.clipboard) navigator.clipboard.writeText(text); }],
        ['Share', function () { if (navigator.share) navigator.share({ text: text }); }],
        ['🔊', function () { speak(text); }]].forEach(function (pair) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.textContent = pair[0];
-        b.style.cssText = 'background:#fff;border:1px solid #d7e5dc;border-radius:999px;padding:4px 9px;font-size:11.5px;color:#0b5c40;cursor:pointer;';
+        var b = makeEl('button', 'small-btn', pair[0]);
+        b.type = 'button';
         b.addEventListener('click', pair[1]);
         actions.appendChild(b);
       });
@@ -167,37 +516,16 @@
   function renderHistory() {
     chatEl.innerHTML = '';
     if (!history.length) {
-      addBubble('assistant', 'Hi da Harish 😊 Naan Bhava, un sondha AI. Enna help venum nu sollu.');
+      addBubble('assistant', 'Hi da Harish 😊 Naan Bhava, un sondha HB AI. Menu-la Study, Java, Web Search, Notes, Tools ellame irukku. Enna help venum nu sollu.');
       return;
     }
     history.forEach(function (item) { addBubble(item.role, item.content); });
   }
 
-  function checkStatus() {
-    fetch('/api/status')
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        statusBar.style.display = 'block';
-        if (data.aiConnected) {
-          statusText.textContent = 'AI brain connect aagiduchu';
-          statusBar.className = 'connected';
-          statusBar.textContent = '✅ Real AI mode (' + data.mode + (data.model ? ' · ' + data.model : '') + '). Memory-la ' + data.memoryFacts + ' vishayam irukku.';
-        } else {
-          statusText.textContent = 'Setup venum';
-          statusBar.className = '';
-          statusBar.textContent = '⚠️ AI key set pannala da. Render Environment-la GEMINI_API_KEY set pannu. Demo/fake answer varadhu, real AI dhaan answer pannum.';
-        }
-      })
-      .catch(function () {
-        statusText.textContent = 'Server connect aagala';
-        statusBar.style.display = 'block';
-        statusBar.textContent = 'Server connect aagala da, page refresh pannu.';
-      });
-  }
-
   function sendMessage(text) {
     var message = (text || '').trim();
     if (!message) return;
+    showPanel('chat');
     addBubble('user', message);
     var historyForServer = history.slice(-24);
     history.push({ role: 'user', content: message });
@@ -208,15 +536,20 @@
     typingRow.style.display = 'flex';
     chatEl.scrollTop = chatEl.scrollHeight;
 
-    fetch('/api/chat', {
+    apiJson('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: message, history: historyForServer, mode: currentMode })
+      body: JSON.stringify({
+        message: message,
+        history: historyForServer,
+        mode: currentMode,
+        search: currentMode === 'search'
+      })
     })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
+      .then(function (result) {
+        var data = result.data;
         var reply = data.reply || data.error || 'Reply varala da, marubadiyum try pannu.';
-        addBubble('assistant', reply);
+        addBubble('assistant', reply, data.sources);
         history.push({ role: 'assistant', content: reply });
         saveHistory();
         if (voiceOn) speak(reply);
@@ -225,7 +558,7 @@
       .catch(function () {
         addBubble('assistant', 'Server connect aagala da, internet / server check panni marubadiyum try pannu.');
       })
-      .finally(function () {
+      .then(function () {
         typingRow.style.display = 'none';
         sendBtn.disabled = false;
         input.focus();
@@ -236,7 +569,6 @@
     event.preventDefault();
     sendMessage(input.value);
   });
-
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -248,21 +580,41 @@
     input.style.height = Math.min(input.scrollHeight, 120) + 'px';
   });
 
-  document.getElementById('clearBtn').addEventListener('click', function () {
+  function clearChat() {
     history = [];
     saveHistory();
     renderHistory();
-  });
+    showPanel('chat');
+  }
+  document.getElementById('clearBtn').addEventListener('click', clearChat);
+  document.getElementById('aboutClearBtn').addEventListener('click', clearChat);
+
+  function exportChat() {
+    if (!history.length) { addBubble('assistant', 'Export panna chat innum illa da, first pesalam vaa.'); showPanel('chat'); return; }
+    var text = 'HB chat export\n' + new Date().toLocaleString() + '\n\n' + history.map(function (item) {
+      return (item.role === 'user' ? 'Harish: ' : 'Bhava: ') + item.content;
+    }).join('\n\n');
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'hb-chat.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  document.getElementById('exportBtn').addEventListener('click', exportChat);
+  document.getElementById('aboutExportBtn').addEventListener('click', exportChat);
 
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
     chip.addEventListener('click', function () {
-      currentMode = chip.getAttribute('data-mode') || 'general';
-      try { localStorage.setItem('bhava-mode', currentMode); } catch (e) {}
+      setMode(chip.getAttribute('data-mode') || 'general');
       sendMessage(chip.textContent);
     });
   });
 
-  var voiceOn = false;
+  /* ---------- Voice ---------- */
   function speak(text) {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
@@ -271,11 +623,14 @@
     utter.rate = 0.98;
     window.speechSynthesis.speak(utter);
   }
-  document.getElementById('voiceToggleBtn').addEventListener('click', function () {
+  function toggleVoice() {
     voiceOn = !voiceOn;
-    this.textContent = voiceOn ? '🔊 Voice' : '🔇 Voice';
+    document.getElementById('voiceToggleBtn').textContent = voiceOn ? '🔊 Voice' : '🔇 Voice';
+    document.getElementById('aboutVoiceBtn').textContent = voiceOn ? '🔊 Voice reply on' : '🔇 Voice reply off';
     if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-  });
+  }
+  document.getElementById('voiceToggleBtn').addEventListener('click', toggleVoice);
+  document.getElementById('aboutVoiceBtn').addEventListener('click', toggleVoice);
   var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   document.getElementById('micBtn').addEventListener('click', function () {
     if (!Recognition) { addBubble('assistant', 'Indha browser-la voice input illa da, type pannu illa Chrome try pannu.'); return; }
@@ -291,8 +646,373 @@
     rec.start();
   });
 
+  /* ---------- Photo / file analyse ---------- */
+  var analyseResultText = '';
+  document.getElementById('analyseBtn').addEventListener('click', function () {
+    var fileInput = document.getElementById('analyseFile');
+    var question = document.getElementById('analyseQuestion').value.trim();
+    var resultCard = document.getElementById('analyseResultCard');
+    var resultBox = document.getElementById('analyseResult');
+    var btn = document.getElementById('analyseBtn');
+    if (!fileInput.files || !fileInput.files[0]) {
+      resultCard.style.display = 'block';
+      resultBox.textContent = 'First photo/file select pannu da.';
+      return;
+    }
+    var file = fileInput.files[0];
+    btn.disabled = true;
+    resultCard.style.display = 'block';
+    resultBox.textContent = 'Bhava paathutu irukka...';
+    var reader = new FileReader();
+    reader.onload = function () {
+      var dataUrl = String(reader.result || '');
+      var base64 = dataUrl.indexOf(',') >= 0 ? dataUrl.split(',')[1] : dataUrl;
+      apiJson('/api/analyse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: question,
+          fileName: file.name,
+          mimeType: file.type || '',
+          dataBase64: base64
+        })
+      }).then(function (result) {
+        var data = result.data;
+        analyseResultText = data.reply || data.error || 'Analyse mudiyala da, marubadiyum try pannu.';
+        resultBox.textContent = analyseResultText;
+        if (data.reply) {
+          history.push({ role: 'user', content: '[File: ' + file.name + '] ' + (question || 'Analyse pannu') });
+          history.push({ role: 'assistant', content: data.reply });
+          saveHistory();
+          renderHistory();
+          if (voiceOn) speak(data.reply);
+        }
+      }).catch(function () {
+        resultBox.textContent = 'Server connect aagala da, marubadiyum try pannu.';
+      }).then(function () { btn.disabled = false; });
+    };
+    reader.onerror = function () {
+      resultBox.textContent = 'File padikka mudiyala da, vera file try pannu.';
+      btn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('analyseCopyBtn').addEventListener('click', function () {
+    if (navigator.clipboard && analyseResultText) navigator.clipboard.writeText(analyseResultText);
+  });
+
+  /* ---------- Notes ---------- */
+  var editingNoteId = null;
+  function loadNotes() {
+    apiJson('/api/notes').then(function (result) {
+      var list = document.getElementById('notesList');
+      list.innerHTML = '';
+      var notes = (result.data && result.data.notes) || [];
+      if (!notes.length) { list.appendChild(makeEl('div', 'empty', 'Note onnum illa da, mela first note ezhudhu.')); return; }
+      notes.slice().reverse().forEach(function (note) {
+        var card = makeEl('div', 'card');
+        var row = makeEl('div', 'item-row');
+        var main = makeEl('div', 'item-main');
+        main.appendChild(makeEl('div', 'item-title', note.title || 'Note'));
+        if (note.body) main.appendChild(makeEl('div', 'item-body', note.body));
+        main.appendChild(makeEl('div', 'item-meta', note.updatedAt ? new Date(note.updatedAt).toLocaleString() : ''));
+        row.appendChild(main);
+        var editBtn = makeEl('button', 'small-btn', 'Edit');
+        editBtn.type = 'button';
+        editBtn.addEventListener('click', function () {
+          editingNoteId = note.id;
+          document.getElementById('noteTitle').value = note.title || '';
+          document.getElementById('noteBody').value = note.body || '';
+          document.getElementById('noteSaveBtn').textContent = 'Update pannu';
+          document.getElementById('noteCancelBtn').style.display = 'inline-block';
+          window.scrollTo(0, 0);
+        });
+        var delBtn = makeEl('button', 'small-btn danger', 'Delete');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', function () {
+          if (!confirm('Indha note delete pannava da?')) return;
+          apiJson('/api/notes/' + encodeURIComponent(note.id), { method: 'DELETE' }).then(loadNotes);
+        });
+        row.appendChild(editBtn);
+        row.appendChild(delBtn);
+        card.appendChild(row);
+        list.appendChild(card);
+      });
+    }).catch(function () {
+      document.getElementById('notesList').textContent = 'Notes load aagala da, refresh pannu.';
+    });
+  }
+  function resetNoteForm() {
+    editingNoteId = null;
+    document.getElementById('noteTitle').value = '';
+    document.getElementById('noteBody').value = '';
+    document.getElementById('noteSaveBtn').textContent = 'Save pannu';
+    document.getElementById('noteCancelBtn').style.display = 'none';
+  }
+  document.getElementById('noteCancelBtn').addEventListener('click', resetNoteForm);
+  document.getElementById('noteSaveBtn').addEventListener('click', function () {
+    var payload = {
+      title: document.getElementById('noteTitle').value.trim(),
+      body: document.getElementById('noteBody').value
+    };
+    if (!payload.title && !payload.body.trim()) { alert('Note title illa body edhachum ezhudhu da.'); return; }
+    var url = editingNoteId ? '/api/notes/' + encodeURIComponent(editingNoteId) : '/api/notes';
+    apiJson(url, {
+      method: editingNoteId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (result) {
+      if (result.data.error) { alert(result.data.error); return; }
+      resetNoteForm();
+      loadNotes();
+    });
+  });
+
+  /* ---------- Reminders ---------- */
+  var editingReminderId = null;
+  function loadReminders() {
+    apiJson('/api/reminders').then(function (result) {
+      var list = document.getElementById('remindersList');
+      list.innerHTML = '';
+      var reminders = (result.data && result.data.reminders) || [];
+      if (!reminders.length) { list.appendChild(makeEl('div', 'empty', 'Reminder onnum illa da, mela add pannu.')); return; }
+      reminders.slice().reverse().forEach(function (reminder) {
+        var card = makeEl('div', 'card');
+        var row = makeEl('div', 'item-row');
+        var checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(reminder.done);
+        checkbox.style.cssText = 'width:20px;height:20px;margin-top:2px;flex:0 0 auto;';
+        checkbox.addEventListener('change', function () {
+          apiJson('/api/reminders/' + encodeURIComponent(reminder.id), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ done: checkbox.checked })
+          }).then(loadReminders);
+        });
+        row.appendChild(checkbox);
+        var main = makeEl('div', 'item-main');
+        main.appendChild(makeEl('div', 'item-title' + (reminder.done ? ' done-text' : ''), reminder.title || ''));
+        if (reminder.dueText) main.appendChild(makeEl('div', 'item-body', '⏰ ' + reminder.dueText));
+        row.appendChild(main);
+        var editBtn = makeEl('button', 'small-btn', 'Edit');
+        editBtn.type = 'button';
+        editBtn.addEventListener('click', function () {
+          editingReminderId = reminder.id;
+          document.getElementById('reminderTitle').value = reminder.title || '';
+          document.getElementById('reminderDue').value = reminder.dueText || '';
+          document.getElementById('reminderSaveBtn').textContent = 'Update pannu';
+          document.getElementById('reminderCancelBtn').style.display = 'inline-block';
+        });
+        var delBtn = makeEl('button', 'small-btn danger', 'Delete');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', function () {
+          if (!confirm('Indha reminder delete pannava da?')) return;
+          apiJson('/api/reminders/' + encodeURIComponent(reminder.id), { method: 'DELETE' }).then(loadReminders);
+        });
+        row.appendChild(editBtn);
+        row.appendChild(delBtn);
+        card.appendChild(row);
+        list.appendChild(card);
+      });
+    }).catch(function () {
+      document.getElementById('remindersList').textContent = 'Reminders load aagala da, refresh pannu.';
+    });
+  }
+  function resetReminderForm() {
+    editingReminderId = null;
+    document.getElementById('reminderTitle').value = '';
+    document.getElementById('reminderDue').value = '';
+    document.getElementById('reminderSaveBtn').textContent = 'Add pannu';
+    document.getElementById('reminderCancelBtn').style.display = 'none';
+  }
+  document.getElementById('reminderCancelBtn').addEventListener('click', resetReminderForm);
+  document.getElementById('reminderSaveBtn').addEventListener('click', function () {
+    var payload = {
+      title: document.getElementById('reminderTitle').value.trim(),
+      dueText: document.getElementById('reminderDue').value.trim()
+    };
+    if (!payload.title) { alert('Reminder peru ezhudhu da.'); return; }
+    var url = editingReminderId ? '/api/reminders/' + encodeURIComponent(editingReminderId) : '/api/reminders';
+    apiJson(url, {
+      method: editingReminderId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (result) {
+      if (result.data.error) { alert(result.data.error); return; }
+      resetReminderForm();
+      loadReminders();
+    });
+  });
+
+  /* ---------- Memory ---------- */
+  function loadMemoryPanel() {
+    apiJson('/api/memory').then(function (result) {
+      var list = document.getElementById('memoryList');
+      list.innerHTML = '';
+      var facts = (result.data && result.data.facts) || [];
+      if (!facts.length) {
+        list.appendChild(makeEl('div', 'empty', 'Memory-la innum onnum illa da. Chat-la "Remember: ..." nu sollu.'));
+        return;
+      }
+      facts.forEach(function (fact, index) {
+        var card = makeEl('div', 'card');
+        var row = makeEl('div', 'item-row');
+        var main = makeEl('div', 'item-main');
+        main.appendChild(makeEl('div', 'item-body', (index + 1) + '. ' + fact));
+        row.appendChild(main);
+        var delBtn = makeEl('button', 'small-btn danger', 'Delete');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', function () {
+          apiJson('/api/memory/' + index, { method: 'DELETE' }).then(function () {
+            loadMemoryPanel();
+            checkStatus();
+          });
+        });
+        row.appendChild(delBtn);
+        card.appendChild(row);
+        list.appendChild(card);
+      });
+    }).catch(function () {
+      document.getElementById('memoryList').textContent = 'Memory load aagala da, refresh pannu.';
+    });
+  }
+  document.getElementById('memoryRefreshBtn').addEventListener('click', loadMemoryPanel);
+  document.getElementById('memoryClearBtn').addEventListener('click', function () {
+    if (!confirm('Memory ellame clear pannava da?')) return;
+    apiJson('/api/memory', { method: 'DELETE' }).then(function () {
+      loadMemoryPanel();
+      checkStatus();
+    });
+  });
+
+  /* ---------- Tools / connections ---------- */
+  function setBadge(id, connected, configured) {
+    var badge = document.getElementById(id);
+    if (connected) { badge.className = 'badge on'; badge.textContent = '✅ Connect aagiduchu'; }
+    else if (configured) { badge.className = 'badge wait'; badge.textContent = 'Setup ready — Connect tap pannu'; }
+    else { badge.className = 'badge off'; badge.textContent = '❌ Connect pannala'; }
+  }
+  function renderTools(data) {
+    var connections = data.connections || {};
+    var google = connections.google || {};
+    var instagram = connections.instagram || {};
+    setBadge('googleBadge', google.connected, google.configured);
+    setBadge('gmailBadge', google.connected, google.configured);
+    setBadge('driveBadge', google.connected, google.configured);
+    setBadge('calendarBadge', google.connected, google.configured);
+    document.getElementById('googleNote').textContent = google.note || '';
+    document.getElementById('googleEmail').textContent = google.connected && google.email
+      ? 'Connect aanadhu: ' + google.email : '';
+    document.getElementById('googleConnectBtn').style.display = google.connected ? 'none' : 'inline-block';
+    document.getElementById('googleConnectBtn').textContent = google.configured ? 'Connect Google' : 'Connect Google (setup steps paaru)';
+    document.getElementById('googleDisconnectBtn').style.display = google.connected ? 'inline-block' : 'none';
+    var igBadge = document.getElementById('instagramBadge');
+    igBadge.className = 'badge off';
+    igBadge.textContent = instagram.configured ? 'App config irukku, aana connect aagadhu' : '❌ Connect pannala';
+    if (instagram.note) document.getElementById('instagramNote').textContent = instagram.note;
+
+    var toolsList = document.getElementById('toolsList');
+    toolsList.innerHTML = '';
+    (data.tools || []).forEach(function (tool) {
+      var row = makeEl('div', 'item-row');
+      row.style.padding = '7px 0';
+      row.style.borderBottom = '1px solid #eef4f1';
+      var main = makeEl('div', 'item-main');
+      main.appendChild(makeEl('div', 'item-title', (tool.connected ? '✅ ' : '❌ ') + tool.name));
+      if (tool.note) main.appendChild(makeEl('div', 'item-meta', tool.note));
+      row.appendChild(main);
+      toolsList.appendChild(row);
+    });
+
+    document.getElementById('aboutStatus').textContent =
+      'App: HB\n' +
+      'AI mode: ' + (data.mode || '-') + (data.model ? ' · ' + data.model : '') +
+      (data.fallbackModel ? '\nFallback model: ' + data.fallbackModel : '') +
+      '\nStyle: ' + (data.styleVersion || '-') +
+      '\nMemory: ' + (data.memoryFacts || 0) + ' vishayam · Notes: ' + (data.notesCount || 0) +
+      ' · Reminders: ' + (data.remindersCount || 0) +
+      '\nGoogle: ' + (google.connected ? 'connect aagiduchu' : google.configured ? 'setup ready, connect pannala' : 'setup pannala') +
+      '\nInstagram: connect pannala (indha version-la aagadhu)';
+  }
+
+  function checkStatus() {
+    return apiJson('/api/status')
+      .then(function (result) {
+        var data = result.data;
+        statusBar.style.display = 'block';
+        if (data.aiConnected) {
+          statusText.textContent = 'Bhava ready da';
+          statusBar.className = 'connected';
+          statusBar.textContent = '✅ Real AI mode (' + data.mode + (data.model ? ' · ' + data.model : '') + '). Memory-la ' + data.memoryFacts + ' vishayam irukku.';
+        } else {
+          statusText.textContent = 'Setup venum';
+          statusBar.className = '';
+          statusBar.textContent = '⚠️ AI key set pannala da. Render Environment-la GEMINI_API_KEY set pannu. Demo/fake answer varadhu, real AI dhaan answer pannum.';
+        }
+        renderTools(data);
+      })
+      .catch(function () {
+        statusText.textContent = 'Server connect aagala';
+        statusBar.style.display = 'block';
+        statusBar.textContent = 'Server connect aagala da, page refresh pannu.';
+      });
+  }
+
+  document.getElementById('googleDisconnectBtn').addEventListener('click', function () {
+    if (!confirm('Google disconnect pannava da? Apram mail/drive/calendar paakka marubadiyum connect pannanum.')) return;
+    apiJson('/auth/google/disconnect', { method: 'POST' }).then(function () { checkStatus(); });
+  });
+
+  function showToolsResult(title, text) {
+    document.getElementById('toolsResultCard').style.display = 'block';
+    document.getElementById('toolsResultTitle').textContent = title;
+    document.getElementById('toolsResult').textContent = text;
+  }
+  document.getElementById('gmailBtn').addEventListener('click', function () {
+    showToolsResult('📧 Recent mail', 'Paakkuren...');
+    apiJson('/api/gmail/recent').then(function (result) {
+      var data = result.data;
+      if (data.error) { showToolsResult('📧 Recent mail', data.error); return; }
+      var messages = data.messages || [];
+      showToolsResult('📧 Recent mail', messages.length ? messages.map(function (m, i) {
+        return (i + 1) + '. ' + m.subject + (m.from ? '\n   From: ' + m.from : '') + (m.snippet ? '\n   ' + m.snippet : '');
+      }).join('\n\n') : 'Recent mail onnum kedakkala da.');
+    }).catch(function () { showToolsResult('📧 Recent mail', 'Server connect aagala da.'); });
+  });
+  document.getElementById('driveBtn').addEventListener('click', function () {
+    showToolsResult('📁 Drive files', 'Paakkuren...');
+    apiJson('/api/drive/files').then(function (result) {
+      var data = result.data;
+      if (data.error) { showToolsResult('📁 Drive files', data.error); return; }
+      var files = data.files || [];
+      showToolsResult('📁 Drive files', files.length ? files.map(function (f, i) {
+        return (i + 1) + '. ' + f.name + (f.modifiedTime ? ' (' + new Date(f.modifiedTime).toLocaleDateString() + ')' : '');
+      }).join('\n') : 'Drive-la file onnum kedakkala da.');
+    }).catch(function () { showToolsResult('📁 Drive files', 'Server connect aagala da.'); });
+  });
+  document.getElementById('calendarBtn').addEventListener('click', function () {
+    showToolsResult('📅 Upcoming events', 'Paakkuren...');
+    apiJson('/api/calendar/upcoming').then(function (result) {
+      var data = result.data;
+      if (data.error) { showToolsResult('📅 Upcoming events', data.error); return; }
+      var events = data.events || [];
+      showToolsResult('📅 Upcoming events', events.length ? events.map(function (e, i) {
+        return (i + 1) + '. ' + e.summary + (e.start ? ' — ' + e.start : '');
+      }).join('\n') : 'Adutha event onnum illa da.');
+    }).catch(function () { showToolsResult('📅 Upcoming events', 'Server connect aagala da.'); });
+  });
+
+  /* ---------- Start ---------- */
+  setMode(currentMode);
   renderHistory();
   checkStatus();
+  var hashPanel = (location.hash || '').replace('#', '');
+  if (['analyse', 'notes', 'reminders', 'memory', 'tools', 'about'].indexOf(hashPanel) !== -1) {
+    showPanel(hashPanel);
+  } else {
+    showPanel('chat');
+  }
 })();
 </script>
 </body>

@@ -1,6 +1,10 @@
 node_modules/
 .env
-data/memory.json
 *.log
 .DS_Store
+# Harish's private server data — never commit/push these
+data/memory.json
 data/memory.seed.json
+data/notes.json
+data/reminders.json
+data/google-tokens.json

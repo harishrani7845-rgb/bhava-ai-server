@@ -1,6 +1,6 @@
-# Bhava AI — Harish oda sondha AI server
+# HB — Harish oda sondha AI server
 
-Idhu Harish oda sondha **Bhava AI** starter project. Chat website + Node.js server ready.
+Idhu Harish oda sondha **HB** project. Ulla pesuradhu **Bhava** (Bhavadharani), un close friend. Chat website + Node.js server ready.
 AI brain connect panna API key set pannanum. **Demo/fake answer kedayaadhu.** Key set pannalana setup venum nu clear-a kaattum, real AI dhaan answer pannum.
 
 ## Enna enna irukku?
@@ -21,10 +21,18 @@ AI brain connect panna API key set pannanum. **Demo/fake answer kedayaadhu.** Ke
 4. AI reply server vazhiya chat screen-ku varum.
 5. **API key app/website ulla illa**, server secret-la mattum irukkum. Adhaan safe.
 
-API list:
-- `GET /api/health` — server live-a nu check
-- `GET /api/status` — AI connect aagiducha, setup venuma nu check
-- `POST /api/chat` — `{ "message": "...", "history": [...] }` anuppina `{ "reply": "..." }` varum
+API list (Android app-um idhe API dhaan use pannum):
+- `GET /api/health` — server live-a nu check (`service: "hb"`)
+- `GET /api/status` — AI/tools/connections status, `styleVersion: "bhava-style-1.3"`, features, chatModes (search-um)
+- `POST /api/chat` — `{ "message": "...", "history": [...], "mode": "java" }` anuppina `{ "reply": "..." }` varum.
+  Web search: `"mode": "search"` illa `"search": true` — reply-oda `sources: [{title, url}]` varum, sources reply keezhayum list aagum.
+- `POST /api/analyse` — `{ "question": "...", "fileName": "photo.jpg", "mimeType": "image/jpeg", "dataBase64": "..." }`
+- `GET/POST /api/notes`, `PUT/DELETE /api/notes/:id` — notes CRUD
+- `GET/POST /api/reminders`, `PUT/DELETE /api/reminders/:id` — reminders/tasks CRUD
+- `GET /api/memory`, `DELETE /api/memory` (ellame clear), `DELETE /api/memory/:index` (onnu delete)
+- `GET /api/connections` — Google/Instagram connect status (token/secret varadhu)
+- `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/google/disconnect` — Google OAuth
+- `GET /api/gmail/recent?q=`, `GET /api/drive/files?q=`, `GET /api/calendar/upcoming` — connect aanadhum mattum, read-only
 
 ## Local-la run pandradhu (un laptop-la)
 
@@ -88,15 +96,27 @@ OpenAI-compatible API use panna virumbina, `GEMINI_API_KEY` ku badhila `AI_API_K
 
 ## Tools status (honest-a)
 
-Chat + memory dhaan ippo work aagum. AI brain key set pannina connect aagum.
-Web search, Gmail, Calendar, Drive, browser/computer actions **innum connect pannala**.
-Ovvoru service-um Harish permission-oda thaniya connect pannanum.
-`GET /api/status` la endha tool connect aagirukku, endhadhu illa nu list varum.
-Fake-a connect aanadhu maari kaatala.
+Menu-la ellame irukku: Chat, Study, Java, Cyber Safe Lab, Aptitude/CoCubes, Mood, Project,
+Web Search, Photo/File Analyse, Notes, Reminders/Tasks, Memory, Tools/Connections, Settings/About.
+Mobile-la ☰ menu tap panna sidebar varum.
 
-Web chat-layum Mic (voice input), Voice toggle (reply padikkum), Copy/Share buttons,
-Study/Java/Cyber/Aptitude/Mood/Project quick chips irukku.
-Memory commands: `Remember: ...`, `Memory list kaattu`, `Forget ellam`.
+- **Web Search**: Gemini Google Search grounding. Answer-oda real `sources` list varum.
+  Search/grounding fail aana honest Tanglish error dhaan, fake search answer varadhu.
+  OpenAI-compatible mode-la web search illa, adhayum clear-a sollum.
+- **Photo/File Analyse**: photo jpg/png/webp (4MB-kulla) Gemini multimodal-la paakkum;
+  text/code file (.txt .md .java .py .js .html .css .json .csv, 200KB-kulla) padichi explain pannum.
+  Vera type / periya file reject aagum. File permanent-a save aagadhu.
+- **Notes / Reminders / Memory**: server `data/notes.json`, `data/reminders.json`, `data/memory.json`.
+  ⚠️ **Render free storage ephemeral** — restart/redeploy aana reset aagalam. Permanent database later.
+- **Gmail / Drive / Calendar**: un Google OAuth permission kudutha mattum read-only work aagum (keezha guide).
+- **Instagram**: indha version-la connect aagadhu (keezha reason).
+- **Browser/computer actions**: illa.
+`GET /api/status` la endha tool connect aagirukku, endhadhu illa nu honest list varum. Fake connect kaatala.
+
+Web chat-layum Mic (voice input), Voice toggle (reply padikkum), Copy/Share, Export chat download,
+mode chips irukku. Memory commands: `Remember: ...`, `Memory list kaattu`, `Forget ellam`.
+Google connect aanadhum chat-la `Mail check pannu`, `Drive files kaattu`, `Calendar kaattu` nu ketta
+recent list solluva; connect pannalana setup venum nu honest-a solluva, fake data varadhu.
 
 ## Safety
 
@@ -155,7 +175,7 @@ PIN/OTP/password/API key/bank details seed-layum poda koodadhu.
 
 ## Publish pandradhu — net-la live (exact steps)
 
-App peru **Bhava AI** (Bhavadharani). Harish peru app name illa, owner/author mattum.
+App display peru **HB**. Ulla personality Bhava (Bhavadharani). Harish peru app name illa, owner/author mattum.
 Vera company branding, logo, copyrighted asset edhuvum app/server-la illa. Icon sondha "B" design.
 Package peru `com.harish.bhavaai` — adhu phone-la theriyura peru illa, Android ID mattum.
 
@@ -172,6 +192,64 @@ Package peru `com.harish.bhavaai` — adhu phone-la theriyura peru illa, Android
 3. **AI key set pannu:** Render → `bhava-ai-server` → Environment → `GEMINI_API_KEY` = un key → Save, rebuild, and deploy.
    ⚠️ Key-a chat-la anuppadha, GitHub-la podadha, app-layum podadha.
 4. **Live test:** Render link open pannu → "✅ Real AI mode" varanum → "Hi Bhava" anuppu → Tanglish reply varanum.
-5. **APK connect:** Bhava AI app → Settings → Render link paste → Save → "✅ real AI mode" varanum → Java chip tap panni question kelu.
+5. **APK connect:** HB app → Settings → Render link paste → Save → "✅ real AI mode" varanum → Java chip tap panni question kelu.
 
 Free Render sleep aagum, first open ~50 seconds aagalam. Adhu normal.
+
+## HB upgrade (v1.3) — menu, search, analyse, notes, reminders, account connect
+
+App display peru **HB**, ulla pesuradhu Bhava dhaan. Style version `bhava-style-1.3`.
+Model apdiye: default `gemini-3.8-flash`, fallback `gemini-3.5-flash-lite`. Demo/fake answer innum kedayaadhu.
+
+### Google account connect (Gmail + Drive + Calendar, read-only)
+
+Idhu official OAuth 2.0 vazhi dhaan. Password kekka maatta, nee Google page-la dhaan permission koduppa.
+Permission read-only mattum: `gmail.readonly`, `drive.metadata.readonly`, `calendar.readonly`.
+Mail anuppa/delete panna mudiyaadhu, Drive file content edukka mudiyaadhu (peru/type/date mattum).
+
+**Neeeye panna vendiya setup (oru time):**
+
+1. [Google Cloud Console](https://console.cloud.google.com/) la sondha project create pannu.
+2. **APIs & Services → Library** la **Gmail API**, **Google Drive API**, **Google Calendar API** enable pannu.
+3. **OAuth consent screen** ready pannu (app peru HB). **Test users** la un sondha email add pannu —
+   nee mattum use panna idhu podhum. Later ellarukkum public-a kodukka sensitive-scope
+   verification review venum, adhu apram paakkalam.
+4. **Credentials → Create credentials → OAuth client ID → Web application** select pannu.
+   Authorized redirect URI exact-a idhu podu (oru letter kooda maarina work aagadhu):
+   `https://bhava-ai-server.onrender.com/auth/google/callback`
+5. Client ID + Client Secret varum. **Secret-a chat-la anuppadha, GitHub-la podadha.**
+   Render → `bhava-ai-server` service → **Environment** la neeeye podu:
+   - `GOOGLE_CLIENT_ID` = un client ID
+   - `GOOGLE_CLIENT_SECRET` = un client secret
+   - `GOOGLE_REDIRECT_URI` = `https://bhava-ai-server.onrender.com/auth/google/callback`
+6. **Save, rebuild, and deploy** pannu. Deploy mudinjadhum HB open panni
+   **Menu → Tools/Connections → Connect Google** tap pannu, un Google account-la permission kodu.
+7. Thirumba HB-ku varum, Gmail/Drive/Calendar card-la "✅ Connect aagiduchu" varanum.
+   Apram "Recent mail paaru" button illa chat-la `Mail check pannu` nu kelu.
+
+**Disconnect:** Tools/Connections-la **Disconnect pannu** tap pannu. Server token delete aagum,
+Google grant-um revoke panna try pannum. Venumna Google account settings → third-party access-layum remove pannalam.
+
+**Token enga irukkum?** Server-la mattum `data/google-tokens.json` (gitignored, GitHub-ku pogadhu,
+app/website-ku token varadhu, log-layum print aagadhu). ⚠️ Render free storage ephemeral,
+restart/redeploy aana token pogalam, marubadiyum Connect Google tap panna podhum.
+Public/multi-user aakkuradhukku munnadi token file encryption + permanent database add pannanum.
+
+Setup pannalana / connect pannalana, mail/drive/calendar ketta setup steps-oda honest Tanglish
+error dhaan varum. **Fake mail/file/event eppovum varadhu.**
+
+### Instagram — honest limit
+
+Indha version-la Instagram connect aagadhu, connect button-um illa.
+Personal account oda **saved posts, DM, followers** official API-la kedayaave kedayaadhu.
+Business/Creator account + official Meta app + app review irundha kooda limited
+profile/media/insights dhaan mudiyum. Password vechu login pandradhu, scraping pandradhu
+rendume kedayaadhu — account ban aagalam, adhu safe-um illa.
+`INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` Render-la set panna config irukku nu status-la
+kaattum, aana `connected` eppovum `false` dhaan indha version-la.
+
+### Test
+
+`npm test` — key illama setup-needed, search request shape + grounding sources (mock),
+upload bad-type/oversize reject, notes/reminders/memory CRUD, Google OAuth URL dummy env-la,
+connections disconnected status, response-la secret illa nu ellaame check pannum. Real account connect aagadhu.
