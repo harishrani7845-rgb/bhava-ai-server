@@ -62,6 +62,24 @@ const searchReq = m.buildGeminiRequest({ message: 'latest news', history: [], mo
 assert(JSON.stringify(searchReq.tools) === JSON.stringify([{ google_search: {} }]), 'search request has google_search tool');
 const normalReq = m.buildGeminiRequest({ message: 'hi', history: [], mode: 'general' });
 assert(!('tools' in normalReq), 'normal request has no search tool');
+// Search/analyse reliability: 90s timeout, 800 output tokens, concise prompt,
+// primary -> fallback on 403/404/429/5xx and on search/analyse timeout.
+assert(m.SEARCH_ANALYSE_TIMEOUT_MS === 90000, 'search/analyse timeout 90s');
+assert(m.SEARCH_ANALYSE_MAX_OUTPUT_TOKENS === 800, 'search/analyse maxOutputTokens 800');
+assert(searchReq.generationConfig.maxOutputTokens === 800, 'search request maxOutputTokens 800');
+assert(normalReq.generationConfig.maxOutputTokens === 1200, 'normal request maxOutputTokens 1200');
+const analyseReq = m.buildGeminiRequest({ message: 'analyse', history: [], mode: 'general', analyse: true });
+assert(analyseReq.generationConfig.maxOutputTokens === 800, 'analyse request maxOutputTokens 800');
+assert(m.systemPrompt('search').includes('concise'), 'search prompt concise');
+const abortErr = new Error('aborted'); abortErr.name = 'AbortError';
+assert(m.isFallbackEligible({status:403}, {search:true}) === true, 'fallback on 403');
+assert(m.isFallbackEligible({status:404}, {analyse:true}) === true, 'fallback on 404');
+assert(m.isFallbackEligible({status:429}, {search:true}) === true, 'fallback on 429 quota');
+assert(m.isFallbackEligible({status:503}, {analyse:true}) === true, 'fallback on 5xx');
+assert(m.isFallbackEligible(abortErr, {search:true}) === true, 'fallback on search timeout');
+assert(m.isFallbackEligible(abortErr, {analyse:true}) === true, 'fallback on analyse timeout');
+assert(m.isFallbackEligible(abortErr, {}) === false, 'no timeout fallback for normal chat');
+assert(m.isFallbackEligible({status:400}, {search:true}) === false, 'no fallback on 400');
 const imgReq = m.buildGeminiRequest({ message: 'paaru', history: [], mode: 'general', inlineData: { mimeType: 'image/png', data: 'AAAA' } });
 const imgPart = imgReq.contents[imgReq.contents.length - 1].parts[1];
 assert(imgPart.inlineData.mimeType === 'image/png' && imgPart.inlineData.data === 'AAAA', 'analyse request has inlineData');
@@ -88,6 +106,7 @@ const okImg = m.validateAnalysePayload({ question: 'q', fileName: 'photo.jpg', m
 assert(okImg.ok && okImg.kind === 'image' && okImg.mimeType === 'image/jpeg', 'analyse accepts jpg');
 const okTxt = m.validateAnalysePayload({ question: 'q', fileName: 'Main.java', mimeType: 'text/x-java', dataBase64: Buffer.from('class Main {}').toString('base64') });
 assert(okTxt.ok && okTxt.kind === 'text' && okTxt.text.includes('class Main'), 'analyse accepts java text');
+assert(m.analysePrompt(okTxt).includes('concise'), 'analyse prompt concise');
 
 // Google OAuth URL with dummy env (no real account, no secret in URL)
 const dummyEnv = { GOOGLE_CLIENT_ID: 'dummy-client-id', GOOGLE_CLIENT_SECRET: 'dummy-secret-for-test-only' };
@@ -136,6 +155,19 @@ check "status browser-computer false" "$STATUS" '"id":"browser-computer"'
 
 FRONTEND=$(curl -s "http://127.0.0.1:$PORT/")
 check "frontend title HB" "$FRONTEND" '<title>HB</title>'
+check "frontend privacy link" "$FRONTEND" 'href="/privacy"'
+check "frontend terms link" "$FRONTEND" 'href="/terms"'
+PRIVACY=$(curl -s "http://127.0.0.1:$PORT/privacy"); echo "$PRIVACY" | head -c 200; echo
+check "privacy page title" "$PRIVACY" 'Privacy Policy'
+check "privacy chat to Gemini" "$PRIVACY" 'Google Gemini'
+check "privacy google read-only" "$PRIVACY" 'read-only'
+check "privacy ephemeral render" "$PRIVACY" 'ephemeral'
+check "privacy no sale no ads" "$PRIVACY" 'not sold'
+check "privacy disconnect delete" "$PRIVACY" 'Disconnect Google'
+TERMS=$(curl -s "http://127.0.0.1:$PORT/terms"); echo "$TERMS" | head -c 200; echo
+check "terms page title" "$TERMS" 'Terms'
+check "terms ai can be wrong" "$TERMS" '100% correct'
+check "terms no sale no ads" "$TERMS" 'not sold'
 for label in 'Chat' 'Study' 'Java' 'Cyber Safe Lab' 'Aptitude/CoCubes' 'Mood' 'Project' 'Web Search' 'Photo/File Analyse' 'Notes' 'Reminders/Tasks' 'Memory' 'Tools/Connections' 'Settings/About' 'Connect Google' '/auth/google/start' 'Export'; do
   check "frontend menu: $label" "$FRONTEND" "$label"
 done
