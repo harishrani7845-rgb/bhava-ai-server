@@ -1,0 +1,11 @@
+{
+  "_comment": "Editable memory seed. Copy this file to memory.seed.json (same folder) and edit the facts. It is used only on first run, before memory.json exists. Do NOT put PIN/OTP/password/API key/bank details here. memory.seed.json is gitignored so private facts are not uploaded.",
+  "facts": [
+    "User name: Harish",
+    "Harish likes chatting in Tanglish (Tamil in English letters mixed with English)",
+    "Harish is a BE CSE student; Java is his coding language",
+    "Harish is interested in cybersecurity practice in his own authorised lab",
+    "Harish is preparing for placements (CoCubes aptitude practice)",
+    "For learning, Harish prefers live-demo style with examples, not text-only slides"
+  ]
+}

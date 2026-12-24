@@ -1,0 +1,16 @@
+{
+  "author": "Harish",
+  "description": "Bhava AI - Harish's own personal AI chat server with Bhava-style Tanglish chat UI",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "name": "bhava-ai-server",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "bash scripts/smoke-test.sh"
+  },
+  "version": "1.1.0"
+}

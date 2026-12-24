@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6e4f">
+<title>Bhava AI</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #eef4f1; color: #14201b;
+    display: flex; flex-direction: column; height: 100dvh;
+  }
+  header {
+    background: #0b6e4f; color: #fff; padding: 12px 16px;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18); z-index: 2;
+  }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto;
+    background: linear-gradient(135deg, #f4c542, #e07b39);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: #fff;
+  }
+  header h1 { font-size: 19px; margin: 0; line-height: 1.2; }
+  #statusText { font-size: 12.5px; opacity: .92; margin-top: 2px; }
+  .spacer { flex: 1; }
+  .icon-btn {
+    background: rgba(255,255,255,.16); color: #fff; border: 0; cursor: pointer;
+    border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 600;
+  }
+  .icon-btn:active { background: rgba(255,255,255,.3); }
+  #statusBar {
+    background: #fff7e0; color: #6b5310; font-size: 13px;
+    padding: 8px 16px; border-bottom: 1px solid #f0dfae; display: none;
+  }
+  #statusBar.connected { background: #e3f4ea; color: #0b5c40; border-bottom-color: #bfe6d2; }
+  #chat {
+    flex: 1; overflow-y: auto; padding: 16px 12px 8px;
+    display: flex; flex-direction: column; gap: 10px;
+    max-width: 760px; width: 100%; margin: 0 auto;
+  }
+  .row { display: flex; }
+  .row.user { justify-content: flex-end; }
+  .bubble {
+    max-width: 82%; padding: 10px 14px; border-radius: 18px;
+    font-size: 15.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .row.bhava .bubble { background: #fff; border-bottom-left-radius: 6px; }
+  .row.user .bubble { background: #0b6e4f; color: #fff; border-bottom-right-radius: 6px; }
+  .typing { display: none; }
+  .typing .bubble { color: #5a6b63; font-style: italic; }
+  .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  #chips {
+    display: flex; gap: 8px; overflow-x: auto; padding: 6px 12px;
+    max-width: 760px; width: 100%; margin: 0 auto; scrollbar-width: none;
+  }
+  #chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; background: #fff; border: 1px solid #cfe0d7; color: #0b5c40;
+    border-radius: 999px; padding: 7px 13px; font-size: 13px; cursor: pointer;
+  }
+  form {
+    display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: #fff; border-top: 1px solid #dde8e1;
+    max-width: 760px; width: 100%; margin: 0 auto;
+  }
+  #input {
+    flex: 1; border: 1px solid #cfe0d7; border-radius: 22px; padding: 12px 16px;
+    font-size: 16px; outline: none; resize: none; max-height: 120px; font-family: inherit;
+  }
+  #input:focus { border-color: #0b6e4f; }
+  #sendBtn {
+    background: #0b6e4f; color: #fff; border: 0; border-radius: 22px;
+    padding: 0 20px; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  #sendBtn:disabled { opacity: .5; }
+  .note { text-align: center; font-size: 11.5px; color: #7a8a81; padding: 0 12px 8px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="avatar">B</div>
+  <div>
+    <h1>Bhava AI</h1>
+    <div id="statusText">Check pandren...</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="voiceToggleBtn" type="button" title="Bhava voice on/off">🔇 Voice</button>
+  <button class="icon-btn" id="clearBtn" type="button">Clear</button>
+</header>
+<div id="statusBar"></div>
+
+<main id="chat" aria-live="polite"></main>
+<div class="row bhava typing" id="typingRow" style="max-width:760px;width:100%;margin:0 auto;padding:0 12px;">
+  <div class="bubble">Bhava yosikira<span class="dots"></span></div>
+</div>
+
+<div id="chips">
+  <button class="chip" type="button" data-mode="general">Hi Bhava</button>
+  <button class="chip" type="button" data-mode="study">Study plan sollu</button>
+  <button class="chip" type="button" data-mode="java">Java practice plan sollu</button>
+  <button class="chip" type="button" data-mode="cyber">Cyber Safe Lab epdi start pannanum?</button>
+  <button class="chip" type="button" data-mode="aptitude">Aptitude CoCubes practice plan</button>
+  <button class="chip" type="button" data-mode="mood">Mood Talk, pesalam vaa</button>
+  <button class="chip" type="button" data-mode="project">College Project idea sollu</button>
+  <button class="chip" type="button" data-mode="general">Remember: enakku Tanglish pidikkum</button>
+  <button class="chip" type="button" data-mode="general">Memory list kaattu</button>
+</div>
+
+<form id="chatForm">
+  <textarea id="input" rows="1" maxlength="2000" placeholder="Bhava kitta pesu..." autocomplete="off"></textarea>
+  <button id="micBtn" type="button" title="Voice-la pesu" style="background:#eef4f1;border:1px solid #cfe0d7;border-radius:22px;padding:0 16px;font-size:18px;cursor:pointer;">🎤</button>
+  <button id="sendBtn" type="submit">Send</button>
+</form>
+<div class="note">PIN / OTP / password / API key inga type pannadha. Bhava adha kekkave maatta.</div>
+
+<script>
+(function () {
+  var STORAGE_KEY = 'bhava-chat-v1';
+  var chatEl = document.getElementById('chat');
+  var form = document.getElementById('chatForm');
+  var input = document.getElementById('input');
+  var sendBtn = document.getElementById('sendBtn');
+  var typingRow = document.getElementById('typingRow');
+  var statusText = document.getElementById('statusText');
+  var statusBar = document.getElementById('statusBar');
+
+  var history = [];
+  var currentMode = localStorage.getItem('bhava-mode') || 'general';
+  try { history = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch (e) { history = []; }
+  if (!Array.isArray(history)) history = [];
+
+  function saveHistory() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-50))); } catch (e) {}
+  }
+
+  function addBubble(role, text) {
+    var row = document.createElement('div');
+    row.className = 'row ' + (role === 'user' ? 'user' : 'bhava');
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    if (role !== 'user') {
+      var actions = document.createElement('div');
+      actions.style.cssText = 'align-self:flex-end;display:flex;gap:4px;margin-left:6px;';
+      [['Copy', function () { if (navigator.clipboard) navigator.clipboard.writeText(text); }],
+       ['Share', function () { if (navigator.share) navigator.share({ text: text }); }],
+       ['🔊', function () { speak(text); }]].forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = pair[0];
+        b.style.cssText = 'background:#fff;border:1px solid #d7e5dc;border-radius:999px;padding:4px 9px;font-size:11.5px;color:#0b5c40;cursor:pointer;';
+        b.addEventListener('click', pair[1]);
+        actions.appendChild(b);
+      });
+      row.appendChild(actions);
+    }
+    chatEl.appendChild(row);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function renderHistory() {
+    chatEl.innerHTML = '';
+    if (!history.length) {
+      addBubble('assistant', 'Hi da Harish 😊 Naan Bhava, un sondha AI. Enna help venum nu sollu.');
+      return;
+    }
+    history.forEach(function (item) { addBubble(item.role, item.content); });
+  }
+
+  function checkStatus() {
+    fetch('/api/status')
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        statusBar.style.display = 'block';
+        if (data.aiConnected) {
+          statusText.textContent = 'AI brain connect aagiduchu';
+          statusBar.className = 'connected';
+          statusBar.textContent = '✅ Real AI mode (' + data.mode + (data.model ? ' · ' + data.model : '') + '). Memory-la ' + data.memoryFacts + ' vishayam irukku.';
+        } else {
+          statusText.textContent = 'Setup venum';
+          statusBar.className = '';
+          statusBar.textContent = '⚠️ AI key set pannala da. Render Environment-la GEMINI_API_KEY set pannu. Demo/fake answer varadhu, real AI dhaan answer pannum.';
+        }
+      })
+      .catch(function () {
+        statusText.textContent = 'Server connect aagala';
+        statusBar.style.display = 'block';
+        statusBar.textContent = 'Server connect aagala da, page refresh pannu.';
+      });
+  }
+
+  function sendMessage(text) {
+    var message = (text || '').trim();
+    if (!message) return;
+    addBubble('user', message);
+    var historyForServer = history.slice(-24);
+    history.push({ role: 'user', content: message });
+    saveHistory();
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+    typingRow.style.display = 'flex';
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: message, history: historyForServer, mode: currentMode })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var reply = data.reply || data.error || 'Reply varala da, marubadiyum try pannu.';
+        addBubble('assistant', reply);
+        history.push({ role: 'assistant', content: reply });
+        saveHistory();
+        if (voiceOn) speak(reply);
+        if (data.memorySaved) checkStatus();
+      })
+      .catch(function () {
+        addBubble('assistant', 'Server connect aagala da, internet / server check panni marubadiyum try pannu.');
+      })
+      .finally(function () {
+        typingRow.style.display = 'none';
+        sendBtn.disabled = false;
+        input.focus();
+      });
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    sendMessage(input.value);
+  });
+
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage(input.value);
+    }
+  });
+  input.addEventListener('input', function () {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    history = [];
+    saveHistory();
+    renderHistory();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
+    chip.addEventListener('click', function () {
+      currentMode = chip.getAttribute('data-mode') || 'general';
+      try { localStorage.setItem('bhava-mode', currentMode); } catch (e) {}
+      sendMessage(chip.textContent);
+    });
+  });
+
+  var voiceOn = false;
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    var utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'ta-IN';
+    utter.rate = 0.98;
+    window.speechSynthesis.speak(utter);
+  }
+  document.getElementById('voiceToggleBtn').addEventListener('click', function () {
+    voiceOn = !voiceOn;
+    this.textContent = voiceOn ? '🔊 Voice' : '🔇 Voice';
+    if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  });
+  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  document.getElementById('micBtn').addEventListener('click', function () {
+    if (!Recognition) { addBubble('assistant', 'Indha browser-la voice input illa da, type pannu illa Chrome try pannu.'); return; }
+    var rec = new Recognition();
+    rec.lang = 'ta-IN';
+    rec.interimResults = false;
+    rec.onresult = function (event) {
+      var spoken = event.results[0][0].transcript;
+      input.value = spoken;
+      sendMessage(spoken);
+    };
+    rec.onerror = function () { addBubble('assistant', 'Voice puriyala da, marubadiyum pesu illa type pannu.'); };
+    rec.start();
+  });
+
+  renderHistory();
+  checkStatus();
+})();
+</script>
+</body>
+</html>
