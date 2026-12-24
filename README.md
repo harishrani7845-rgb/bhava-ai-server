@@ -27,6 +27,10 @@ API list (Android app-um idhe API dhaan use pannum):
 - `POST /api/chat` — `{ "message": "...", "history": [...], "mode": "java" }` anuppina `{ "reply": "..." }` varum.
   Web search: `"mode": "search"` illa `"search": true` — reply-oda `sources: [{title, url}]` varum, sources reply keezhayum list aagum.
 - `POST /api/analyse` — `{ "question": "...", "fileName": "photo.jpg", "mimeType": "image/jpeg", "dataBase64": "..." }`
+- `POST /api/video/free-script` — FREE slideshow script `{ "topic": "...", "durationSec": 30, "language": "Tanglish" }` → `{ title, scenes: [{caption, narration, visual, seconds}], totalSeconds }` (Gemini text mattum, video charge illa)
+- `POST /api/video/generate` — PAID Omni video `{ "prompt": "...", "durationSec": 5, "resolution": "360p", "aspectRatio": "16:9", "confirmPaid": true }` (confirm illama generate aagadhu, auto-charge kedayaadhu)
+- `GET /api/video/cost?durationSec=5&resolution=360p` — paid cost approx (USD + approx INR)
+- `GET /api/video/file/:id` (`?download=1` download) — paid video, server memory-la ~30 nimisham mattum
 - `GET/POST /api/notes`, `PUT/DELETE /api/notes/:id` — notes CRUD
 - `GET/POST /api/reminders`, `PUT/DELETE /api/reminders/:id` — reminders/tasks CRUD
 - `GET /api/memory`, `DELETE /api/memory` (ellame clear), `DELETE /api/memory/:index` (onnu delete)
@@ -97,12 +101,19 @@ OpenAI-compatible API use panna virumbina, `GEMINI_API_KEY` ku badhila `AI_API_K
 ## Tools status (honest-a)
 
 Menu-la ellame irukku: Chat, Study, Java, Cyber Safe Lab, Aptitude/CoCubes, Mood, Project,
-Web Search, Photo/File Analyse, Notes, Reminders/Tasks, Memory, Tools/Connections, Settings/About.
+Web Search, AI Video (FREE badge), Photo/File Analyse, Notes, Reminders/Tasks, Memory, Tools/Connections, Settings/About.
 Mobile-la ☰ menu tap panna sidebar varum.
 
 - **Web Search**: Gemini Google Search grounding. Answer-oda real `sources` list varum.
   Search/grounding fail aana honest Tanglish error dhaan, fake search answer varadhu.
   OpenAI-compatible mode-la web search illa, adhayum clear-a sollum.
+- **AI Video — Free Slideshow (default, FREE badge)**: topic → Gemini text scene script → browser-laye best quality animated slideshow render
+  (1080p 1920×1080 default / vertical 1080×1920 Reels-Shorts / 720p faster, gradient scenes, particles, Ken Burns zoom/pan,
+  fade/slide transitions, periya captions word highlight-oda, HB title/end card, progress bar) → WebM download (MediaRecorder,
+  8–12 Mbps). TTS narration preview optional (voice WebM-la record aagaama irukkalam). MediaRecorder support illana scenes +
+  script .txt download varum. **Idhu animated slideshow dhaan, real AI motion video illa. Video charge illa, Gemini text quota mattum.**
+- **AI Video — Paid Omni (optional, collapsed section)**: real AI motion video, **paid billing venum, free tier illa**.
+  Confirm tick + button tap pannina mattum dhaan generate aagum, **auto-charge/auto-generate kedayaadhu** (keezha cost/setup).
 - **Photo/File Analyse**: photo jpg/png/webp (4MB-kulla) Gemini multimodal-la paakkum;
   text/code file (.txt .md .java .py .js .html .css .json .csv, 200KB-kulla) padichi explain pannum.
   Vera type / periya file reject aagum. File permanent-a save aagadhu.
@@ -121,8 +132,55 @@ recent list solluva; connect pannalana setup venum nu honest-a solluva, fake dat
 ## Safety
 
 - Vera aal account/phone/Wi-Fi hack pandradhu, phishing, spyware maari kelvi ketta Bhava refuse panni safe vazhi solluva.
-- Oru nimishathukku 30 message limit irukku (spam/bill control).
+- Oru nimishathukku 30 message limit irukku (spam/bill control). Paid video-ku innum strict: 10 nimishathukku 3 paid attempt mattum (accidental bill guard).
 - Key log-la print aagadhu.
+
+## AI Video — Free default, Paid Omni optional
+
+**Free mode dhaan default-um perusum (FREE badge).** Paid section collapsed-a keezha dhaan irukkum.
+Honest unmai: **100% free real AI video API illa.** Free mode animated slideshow video, best quality render.
+Real AI motion video (Omni) paid dhaan. Google Flow-la free credits irundha anga real AI video try pannalam external-a.
+
+### Free Slideshow Video (charge illa)
+
+1. Menu → **🎬 AI Video** → topic ezhudhu, duration (15/30/60s), quality select pannu:
+   **1080p best (1920×1080, default)** / **Vertical (1080×1920, Reels/Shorts)** / **720p faster (1280×720)**, language Tanglish default.
+2. **Free Video Generate pannu** tap pannu. Cost confirm thevai illa, charge kedayaadhu.
+3. Server Gemini text model (`gemini-3.8-flash`, fallback `gemini-3.5-flash-lite`) vechu scene script ready pannum
+   (normal Gemini text quota mattum). Apram un browser-laye canvas render nadakkum: shifting gradients, shapes/particles,
+   Ken Burns zoom/pan, fade/slide transitions, periya captions word highlight-oda, HB title card + end card, progress bar.
+4. Render real-time-la nadakkum (title/end card serthu duration + ~5s), page close pannadha. Mudinjadhum preview + **WebM download**
+   (30fps, 8–12 Mbps). TTS narration preview optional — voice WebM-la record aagaama irukkalam, captions dhaan video-la varum.
+5. Browser-la MediaRecorder support illana (sila Safari), scenes list + preview + script `.txt` download varum; Chrome-la WebM varum.
+
+### Paid AI Video (Gemini Omni) — cost + billing setup
+
+Real AI motion video venumna mattum idhu. **Paid only, free tier kedayaadhu.**
+
+Approx cost (₹93/$ approx, Google bill dhaan final):
+
+| Duration | 360p ($0.023/sec) | 720p ($0.07/sec) |
+|---|---|---|
+| 3s | $0.069 (~₹6.42) | $0.21 (~₹19.53) |
+| 5s | $0.115 (~₹10.70) | $0.35 (~₹32.55) |
+| 10s | $0.23 (~₹21.39) | $0.70 (~₹65.10) |
+
+**Billing setup (neeeye pannanum, oru time):**
+
+1. Google AI Studio / Google Cloud-la, un `GEMINI_API_KEY` irukkira **adhe project**-ku billing enable pannu (paid Tier 1).
+   Vera project-la billing on panna indha key-ku video varadhu.
+2. Google Cloud Billing-la **spend cap / budget alert** set pannu (eg chinna amount-la alert), bill surprise varaama irukka.
+3. Render Environment-la venumna `VIDEO_MODEL` set pannalam (default `gemini-omni-1.2-flash`). Key-a chat-la anuppadha.
+4. First test: **3s + 360p** mattum try pannu (~$0.07 / ~₹7 approx). Work aanadhum dhaan periya duration/720p.
+5. HB-la Paid section open panni prompt ezhudhu, cost paathu, **"Paid video, cost puriyudhu, generate pannu"** tick panni,
+   button tap pannu. Confirm + tap illama generate aagadhu, auto-charge kedayaadhu. Oru attempt mudinjadhum tick automatic-a
+   off aagidum, adutha video-ku marubadiyum confirm pannanum.
+6. Video ready aaga 1–3 nimisham aagalam, page close pannadha. Ready aanadhum **ippove download pannidu** —
+   video server memory-la ~30 nimisham dhaan irukkum, apram delete aagidum (server restart aanalum pogum).
+7. Error vandha (billing/quota/model/timeout) honest Tanglish error varum, fake video varadhu. Timeout/fail aanalum
+   Google charge pannirukka chance irukku, marubadiyum try panna munnadi billing usage check pannu.
+   Paid limit: 10 nimishathukku 3 paid attempt mattum (accidental bill guard).
+
 
 ## Adutha step: APK
 

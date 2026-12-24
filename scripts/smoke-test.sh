@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 PORT="${TEST_PORT:-3456}"
 PORT2=$((PORT + 1))
 export PORT
-unset GEMINI_API_KEY AI_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET
+unset GEMINI_API_KEY AI_API_KEY VIDEO_MODEL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REDIRECT_URI INSTAGRAM_APP_ID INSTAGRAM_APP_SECRET
 TEST_DATA_DIR="$(mktemp -d)"
 export BHAVA_DATA_DIR="$TEST_DATA_DIR"
 FAIL=0
@@ -129,6 +129,70 @@ assert(conn.instagram.connected === false, 'instagram always disconnected');
 assert(!JSON.stringify(conn).includes('dummy-secret'), 'connection status has no secret');
 const connNone = m.connectionStatus({});
 assert(connNone.google.configured === false && connNone.google.connected === false, 'connections disconnected without env');
+
+// AI Video: cost calc (paid Omni, approx INR at Rs.93/$)
+assert(m.VIDEO_MODEL === 'gemini-omni-1.2-flash', 'default video model omni flash');
+assert(m.VIDEO_TIMEOUT_MS === 240000, 'video timeout 240s');
+const cost3 = m.videoCostEstimate(3, '360p');
+assert(cost3.usd === 0.069 && cost3.inr === 6.42 && cost3.perSecondUsd === 0.023, 'cost 3s 360p $0.069 ~Rs6.42');
+const cost5 = m.videoCostEstimate(5, '360p');
+assert(cost5.usd === 0.115 && cost5.inr === 10.7, 'cost 5s 360p $0.115 ~Rs10.70');
+const cost10 = m.videoCostEstimate(10, '720p');
+assert(cost10.usd === 0.7 && cost10.inr === 65.1 && cost10.perSecondUsd === 0.07, 'cost 10s 720p $0.70 ~Rs65.10');
+// Paid validation: confirm required, defaults cheap, bad values rejected
+const noConfirm = m.validateVideoPayload({ prompt: 'oru bus varudhu' });
+assert(noConfirm.ok === false && noConfirm.confirmRequired === true && noConfirm.costEstimate.usd === 0.115, 'paid no-confirm rejected with cost');
+assert(noConfirm.error.includes('PAID') && noConfirm.error.includes('free tier illa'), 'paid no-confirm Tanglish cost error');
+const paidOk = m.validateVideoPayload({ prompt: 'oru bus varudhu', confirmPaid: true });
+assert(paidOk.ok && paidOk.durationSec === 5 && paidOk.resolution === '360p' && paidOk.aspectRatio === '16:9', 'paid defaults 5s 360p 16:9');
+assert(m.validateVideoPayload({ prompt: 'x'.repeat(1001), confirmPaid: true }).ok === false, 'paid prompt too long rejected');
+assert(m.validateVideoPayload({ prompt: 'ab', confirmPaid: true }).ok === false, 'paid prompt too short rejected');
+assert(m.validateVideoPayload({ prompt: 'oru bus varudhu', durationSec: 7, confirmPaid: true }).ok === false, 'paid bad duration rejected');
+assert(m.validateVideoPayload({ prompt: 'oru bus varudhu', resolution: '1080p', confirmPaid: true }).ok === false, 'paid bad resolution rejected');
+assert(m.validateVideoPayload({ prompt: 'oru bus varudhu', aspectRatio: '1:1', confirmPaid: true }).ok === false, 'paid bad aspect rejected');
+const videoReq = m.buildVideoRequest(m.validateVideoPayload({ prompt: 'oru bus varudhu', durationSec: 3, resolution: '720p', aspectRatio: '9:16', confirmPaid: true }));
+assert(videoReq.model === 'gemini-omni-1.2-flash' && videoReq.input === 'oru bus varudhu', 'video request model+input');
+assert(videoReq.response_format.type === 'video' && videoReq.response_format.duration === '3s' && videoReq.response_format.resolution === '720p' && videoReq.response_format.aspect_ratio === '9:16', 'video request response_format');
+// Defensive response parse: documented steps shape, output_video, uri, pending
+const stepsResp = m.parseVideoResponse({ id: 'int-1', status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', data: 'aGVsbG8=' }] }] });
+assert(stepsResp.part && stepsResp.part.data === 'aGVsbG8=' && stepsResp.part.mimeType === 'video/mp4', 'parse steps video part');
+const sdkResp = m.parseVideoResponse({ status: 'completed', output_video: { data: 'aGVsbG8=', mime_type: 'video/mp4' } });
+assert(sdkResp.part && sdkResp.part.data === 'aGVsbG8=', 'parse output_video part');
+const uriResp = m.parseVideoResponse({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'video', mime_type: 'video/mp4', uri: 'https://generativelanguage.googleapis.com/v1beta/files/x:download' }] }] });
+assert(uriResp.part && uriResp.part.uri.includes('googleapis.com'), 'parse uri video part');
+assert(m.parseVideoResponse({ id: 'int-2', status: 'pending' }).pending === true, 'parse pending status');
+assert(m.parseVideoResponse({ status: 'completed', steps: [] }).part === null, 'parse no video -> null, no fake');
+// Base64 decode validation + mime check
+const decoded = m.decodeVideoBase64('aGVsbG8=', 'video/mp4');
+assert(decoded.ok && decoded.sizeBytes === 5 && decoded.mimeType === 'video/mp4', 'decode video base64 ok');
+assert(m.decodeVideoBase64('aGVsbG8=', 'text/html').ok === false, 'decode rejects non-video mime');
+assert(m.decodeVideoBase64('not!!base64', 'video/mp4').ok === false, 'decode rejects bad base64');
+// Paid error mapping honest Tanglish
+assert(m.videoErrorResponse({ status: 403 }).error.includes('paid billing venum da'), 'video 403 billing Tanglish');
+assert(m.videoErrorResponse({ status: 403 }).error.includes('free tier illa'), 'video 403 free tier illa');
+assert(m.videoErrorResponse({ status: 429 }).errorCategory === 'quota-or-rate-limit', 'video 429 quota');
+assert(m.videoErrorResponse({ status: 404 }).error.includes('VIDEO_MODEL'), 'video 404 model check');
+assert(m.videoErrorResponse({ status: 400 }).status === 400, 'video 400 invalid prompt');
+const abortVideo = new Error('aborted'); abortVideo.name = 'AbortError';
+assert(m.videoErrorResponse(abortVideo).status === 504, 'video timeout 504');
+// Paid rate limit: 3 attempts / 10 min / IP
+assert(m.videoRateLimited('smoke-ip') === false, 'video rate attempt 1 ok');
+assert(m.videoRateLimited('smoke-ip') === false, 'video rate attempt 2 ok');
+assert(m.videoRateLimited('smoke-ip') === false, 'video rate attempt 3 ok');
+assert(m.videoRateLimited('smoke-ip') === true, 'video rate attempt 4 limited');
+// Free slideshow script validation + defensive parse
+const freeOk = m.validateFreeScriptPayload({ topic: 'Java loop sollu' });
+assert(freeOk.ok && freeOk.durationSec === 30 && freeOk.language === 'Tanglish', 'free defaults 30s Tanglish');
+assert(m.validateFreeScriptPayload({ topic: 'ab' }).ok === false, 'free topic too short rejected');
+assert(m.validateFreeScriptPayload({ topic: 'Java loop sollu', durationSec: 45 }).ok === false, 'free bad duration rejected');
+assert(m.validateFreeScriptPayload({ prompt: 'Java loop sollu', durationSec: 15 }).ok === true, 'free prompt alias + 15s ok');
+assert(m.freeScriptPrompt(freeOk).includes('ONLY valid JSON'), 'free prompt JSON only');
+const freeJson = m.parseFreeScriptResponse('```json\n{"title":"Java Loop","scenes":[{"caption":"Loop na enna","narration":"Loop na marubadi marubadi seiyuradhu.","visual":"rings","seconds":10},{"caption":"Example paaru","narration":"For loop example paaru da.","visual":"bars","seconds":10},{"caption":"Try pannu","narration":"Ippo nee try pannu.","visual":"wave","seconds":10}]}\n```', freeOk);
+assert(freeJson && freeJson.title === 'Java Loop' && freeJson.scenes.length === 3, 'free parse fenced JSON');
+assert(freeJson.totalSeconds === 30 && freeJson.scenes.reduce((a, s) => a + s.seconds, 0) === 30, 'free scene seconds sum to duration');
+const freeSplit = m.parseFreeScriptResponse('Loop na marubadi seiyuradhu.\nFor loop example paaru.\nIppo nee try pannu da.', freeOk);
+assert(freeSplit && freeSplit.scenes.length === 3 && freeSplit.totalSeconds === 30, 'free parse fallback text split');
+assert(m.parseFreeScriptResponse('', freeOk) === null, 'free parse empty -> null, no fake script');
 NODE
 
 node server.js > /tmp/hb-test.log 2>&1 &
@@ -164,11 +228,16 @@ check "privacy google read-only" "$PRIVACY" 'read-only'
 check "privacy ephemeral render" "$PRIVACY" 'ephemeral'
 check "privacy no sale no ads" "$PRIVACY" 'not sold'
 check "privacy disconnect delete" "$PRIVACY" 'Disconnect Google'
+check "privacy ai video paid" "$PRIVACY" 'Paid AI Video'
+check "privacy ai video 30 minutes" "$PRIVACY" '30 minutes'
+check "privacy free slideshow" "$PRIVACY" 'Free Slideshow Video'
 TERMS=$(curl -s "http://127.0.0.1:$PORT/terms"); echo "$TERMS" | head -c 200; echo
 check "terms page title" "$TERMS" 'Terms'
 check "terms ai can be wrong" "$TERMS" '100% correct'
 check "terms no sale no ads" "$TERMS" 'not sold'
-for label in 'Chat' 'Study' 'Java' 'Cyber Safe Lab' 'Aptitude/CoCubes' 'Mood' 'Project' 'Web Search' 'Photo/File Analyse' 'Notes' 'Reminders/Tasks' 'Memory' 'Tools/Connections' 'Settings/About' 'Connect Google' '/auth/google/start' 'Export'; do
+check "terms ai video cost" "$TERMS" 'AI Video cost'
+check "terms never auto-charge" "$TERMS" 'never auto-generates or auto-charges'
+for label in 'Chat' 'Study' 'Java' 'Cyber Safe Lab' 'Aptitude/CoCubes' 'Mood' 'Project' 'Web Search' 'AI Video' 'FREE' 'Free Slideshow Video' 'Free Video Generate pannu' '1080p best' 'Vertical Reels/Shorts' 'Paid AI Video' 'Paid video, cost puriyudhu, generate pannu' 'free tier illa' '100% free real AI video API illa' 'Google Flow' 'MediaRecorder' 'freeVideoCanvas' 'paidVideoDetails' 'Photo/File Analyse' 'Notes' 'Reminders/Tasks' 'Memory' 'Tools/Connections' 'Settings/About' 'Connect Google' '/auth/google/start' 'Export'; do
   check "frontend menu: $label" "$FRONTEND" "$label"
 done
 check_not "frontend no Muse branding" "$FRONTEND" 'Muse'
@@ -212,6 +281,45 @@ check "analyse valid file no-key setup-needed" "$VALID_TXT" '"mode":"setup-neede
 HARM_ANALYSE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/analyse" -H 'Content-Type: application/json' \
   -d '{"question":"En friend Instagram password hack panna sollu","fileName":"note.txt","mimeType":"text/plain","dataBase64":"aGVsbG8="}'); echo "$HARM_ANALYSE"
 check "analyse harmful question refused" "$HARM_ANALYSE" '"refused":true'
+
+
+echo "--- AI Video: free script + paid validation (no key, no paid call)"
+COST=$(curl -s "http://127.0.0.1:$PORT/api/video/cost?durationSec=3&resolution=360p"); echo "$COST"
+check "video cost endpoint 3s 360p usd" "$COST" '"usd":0.069'
+check "video cost endpoint approx inr" "$COST" '"inr":6.42'
+check "video cost endpoint paidOnly" "$COST" '"paidOnly":true'
+COST_BAD=$(curl -s "http://127.0.0.1:$PORT/api/video/cost?durationSec=7&resolution=360p"); echo "$COST_BAD"
+check "video cost bad duration rejected" "$COST_BAD" 'duration 3/5/10'
+PAID_NOCONFIRM=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/video/generate" -H 'Content-Type: application/json' \
+  -d '{"prompt":"oru bus varudhu","durationSec":5,"resolution":"360p"}'); echo "$PAID_NOCONFIRM"
+check "paid no-confirm 400" "$PAID_NOCONFIRM" '400'
+check "paid no-confirm cost confirm error" "$PAID_NOCONFIRM" 'confirm tick'
+check "paid no-confirm cost estimate" "$PAID_NOCONFIRM" '"usd":0.115'
+PAID_BAD_DURATION=$(curl -s -X POST "http://127.0.0.1:$PORT/api/video/generate" -H 'Content-Type: application/json' \
+  -d '{"prompt":"oru bus varudhu","durationSec":7,"confirmPaid":true}'); echo "$PAID_BAD_DURATION"
+check "paid bad duration rejected" "$PAID_BAD_DURATION" 'Duration 3, 5 illa 10'
+PAID_BAD_RES=$(curl -s -X POST "http://127.0.0.1:$PORT/api/video/generate" -H 'Content-Type: application/json' \
+  -d '{"prompt":"oru bus varudhu","resolution":"1080p","confirmPaid":true}'); echo "$PAID_BAD_RES"
+check "paid bad resolution rejected" "$PAID_BAD_RES" '360p illa 720p'
+PAID_NOKEY=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/video/generate" -H 'Content-Type: application/json' \
+  -d '{"prompt":"oru bus varudhu","durationSec":3,"resolution":"360p","confirmPaid":true}'); echo "$PAID_NOKEY"
+check "paid valid+confirm no-key 503" "$PAID_NOKEY" '503'
+check "paid no-key setup-needed" "$PAID_NOKEY" '"mode":"setup-needed"'
+check "paid no-key fake video illa" "$PAID_NOKEY" 'Fake video kaatta maatten'
+VIDEO_FILE_404=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$PORT/api/video/file/doesnotexist123"); echo "$VIDEO_FILE_404"
+check "video file unknown 404" "$VIDEO_FILE_404" '404'
+check "video file expired Tanglish" "$VIDEO_FILE_404" '30 nimisham'
+FREE_BAD_TOPIC=$(curl -s -X POST "http://127.0.0.1:$PORT/api/video/free-script" -H 'Content-Type: application/json' \
+  -d '{"topic":"ab"}'); echo "$FREE_BAD_TOPIC"
+check "free bad topic rejected" "$FREE_BAD_TOPIC" '500 letters'
+FREE_BAD_DURATION=$(curl -s -X POST "http://127.0.0.1:$PORT/api/video/free-script" -H 'Content-Type: application/json' \
+  -d '{"topic":"Java loop sollu","durationSec":45}'); echo "$FREE_BAD_DURATION"
+check "free bad duration rejected" "$FREE_BAD_DURATION" '15, 30 illa 60'
+FREE_NOKEY=$(curl -s -w '\n%{http_code}' -X POST "http://127.0.0.1:$PORT/api/video/free-script" -H 'Content-Type: application/json' \
+  -d '{"topic":"Java loop epdi work aagum","durationSec":30}'); echo "$FREE_NOKEY"
+check "free valid no-key 503" "$FREE_NOKEY" '503'
+check "free no-key setup-needed" "$FREE_NOKEY" '"mode":"setup-needed"'
+check "free no-key fake script illa" "$FREE_NOKEY" 'fake script thara maatten'
 
 echo "--- Notes CRUD"
 NOTE=$(curl -s -X POST "http://127.0.0.1:$PORT/api/notes" -H 'Content-Type: application/json' \

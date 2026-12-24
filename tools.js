@@ -7,6 +7,10 @@
  * - Web search + photo/file analyse need the Gemini AI key set on the server
  *   (Google Search grounding + Gemini multimodal). With an OpenAI-compatible
  *   key they are honestly shown as not available.
+ * - AI Video: FREE animated slideshow (Gemini text script + browser render)
+ *   is the default. Real AI motion video (Gemini Omni) is PAID only, no
+ *   free tier, approx $0.023/sec (360p) / $0.07/sec (720p), and runs only
+ *   after an explicit cost confirm + button tap. Never auto-charged.
  * - Gmail / Calendar / Drive connect only through Harish's own Google
  *   OAuth (read-only) after he sets up his Google Cloud client; they show
  *   connected only when a token is really stored on the server.
@@ -45,6 +49,8 @@ function toolStatus(aiConnected, mode, connections) {
     { id: 'ai-brain', name: 'AI brain (Gemini / OpenAI-compatible)', connected: Boolean(aiConnected), note: aiConnected ? 'Server key vechu connect aagiduchu' : 'Render Environment-la key set pannu, demo/fake answer varadhu' },
     { id: 'web-search', name: 'Web Search (sources-oda)', connected: geminiConnected, note: searchNote },
     { id: 'photo-file', name: 'Photo / File Analyse', connected: geminiConnected, note: photoNote },
+    { id: 'free-slideshow-video', name: 'AI Video — Free Slideshow (default)', connected: geminiConnected, note: geminiConnected ? 'FREE animated slideshow video da, best quality render (1080p/vertical). Real AI motion video illa, video charge illa, Gemini text quota mattum.' : 'Gemini key connect panna dhaan free slideshow script varum da.' },
+    { id: 'ai-video', name: 'AI Video — Paid Omni (optional)', connected: geminiConnected, note: geminiConnected ? 'PAID billing venum da, free tier illa. Approx 360p $0.023/sec, 720p $0.07/sec (~₹93/$ approx). Confirm tick + button tap pannina mattum dhaan charge aagum, auto-charge kedayaadhu.' : 'Gemini key + paid billing venum da, free tier illa. Approx 360p $0.023/sec, 720p $0.07/sec.' },
     { id: 'notes', name: 'Notes', connected: true, note: ephemeralNote },
     { id: 'reminders', name: 'Reminders / Tasks', connected: true, note: ephemeralNote },
     { id: 'memory', name: 'Memory (remember / forget / list)', connected: true, note: ephemeralNote },
@@ -58,7 +64,8 @@ function toolStatus(aiConnected, mode, connections) {
 
 const FEATURES = [
   'chat', 'study', 'java', 'cyber-safe-lab', 'aptitude-cocubes', 'mood', 'project',
-  'web-search', 'photo-file-analyse', 'notes', 'reminders', 'memory',
+  'web-search', 'photo-file-analyse', 'ai-video', 'free-slideshow-video',
+  'notes', 'reminders', 'memory',
   'tools-status', 'export-chat', 'voice-input', 'voice-reply', 'copy-share',
 ];
 

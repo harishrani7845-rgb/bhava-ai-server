@@ -196,13 +196,13 @@
   .badge.wait { background: var(--warn-bg); color: var(--warn); border-color: rgba(230, 195, 122, .30); }
   label { display: block; font-size: 13.5px; font-weight: 650; color: var(--text-2); margin: 14px 0 6px; }
   label:first-child { margin-top: 0; }
-  input[type="text"], textarea, input[type="file"] {
+  input[type="text"], textarea, input[type="file"], select {
     width: 100%; border: 1px solid var(--line-strong); border-radius: 13px; padding: 12px 14px;
     font-size: 15px; background: rgba(4, 16, 20, .72); color: var(--text);
     transition: border-color .18s var(--ease), box-shadow .18s var(--ease), background .18s var(--ease);
   }
   input[type="text"]::placeholder, textarea::placeholder { color: var(--faint); }
-  input[type="text"]:focus, textarea:focus, input[type="file"]:focus {
+  input[type="text"]:focus, textarea:focus, input[type="file"]:focus, select:focus {
     outline: none; border-color: var(--teal-bright); background: rgba(4, 16, 20, .92);
     box-shadow: 0 0 0 3px rgba(99, 216, 210, .20);
   }
@@ -265,6 +265,74 @@
     border-radius: 7px; padding: 1px 6px; font-size: 12.5px; word-break: break-all;
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
+
+  /* ---------- AI Video (free first, paid secondary) ---------- */
+  .free-badge {
+    display: inline-flex; align-items: center; min-height: 24px; vertical-align: 2px;
+    background: linear-gradient(135deg, #12808f, var(--teal-deep)); color: #d9fff8;
+    border: 1px solid rgba(99, 216, 210, .45); border-radius: 999px;
+    padding: 2px 11px; font-size: 11.5px; font-weight: 850; letter-spacing: .09em;
+  }
+  .paid-badge {
+    display: inline-flex; align-items: center; min-height: 24px; vertical-align: 2px;
+    background: var(--warn-bg); color: var(--warn);
+    border: 1px solid rgba(230, 195, 122, .38); border-radius: 999px;
+    padding: 2px 11px; font-size: 11.5px; font-weight: 850; letter-spacing: .09em;
+  }
+  .video-hero {
+    border-color: rgba(99, 216, 210, .38);
+    background: linear-gradient(160deg, rgba(11, 95, 107, .55), rgba(10, 30, 36, .92) 58%, rgba(201, 154, 63, .18));
+  }
+  .video-hero h3 { font-size: 19px; }
+  .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; }
+  .btn.big { min-height: 52px; font-size: 16px; padding: 13px 24px; border-radius: 15px; }
+  .cost-box {
+    margin-top: 16px; padding: 14px 16px; border-radius: 14px;
+    background: var(--warn-bg); border: 1px solid rgba(230, 195, 122, .38);
+    color: var(--warn); font-size: 15px; line-height: 1.6;
+  }
+  .cost-box strong { color: #ffe9b8; font-size: 17px; }
+  .confirm-row {
+    display: flex; gap: 11px; align-items: flex-start; margin-top: 16px;
+    padding: 13px 15px; border-radius: 14px; cursor: pointer;
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--gold-line);
+    font-size: 14.5px; font-weight: 650; color: var(--text);
+  }
+  .confirm-row input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; }
+  .paid-details { margin-bottom: 14px; }
+  .paid-details > summary {
+    cursor: pointer; list-style: none; padding: 15px 18px; border-radius: var(--radius);
+    background: rgba(255, 255, 255, .035); border: 1px dashed rgba(230, 195, 122, .38);
+    color: var(--text-2); font-size: 14.5px; font-weight: 700;
+  }
+  .paid-details > summary::-webkit-details-marker { display: none; }
+  .paid-details > summary:hover { border-color: var(--gold-line); color: var(--text); }
+  .paid-details[open] > summary { border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; }
+  .paid-details .card { border-radius: 0 0 var(--radius) var(--radius); }
+  .spinner {
+    display: inline-block; width: 18px; height: 18px; vertical-align: -3px; margin-right: 9px;
+    border-radius: 50%; border: 3px solid rgba(99, 216, 210, .25); border-top-color: var(--teal-bright);
+    animation: hb-spin .8s linear infinite;
+  }
+  @keyframes hb-spin { to { transform: rotate(360deg); } }
+  .video-progress {
+    height: 9px; border-radius: 999px; overflow: hidden; margin-top: 12px;
+    background: rgba(255, 255, 255, .07); border: 1px solid var(--line);
+  }
+  .video-progress > div {
+    height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--teal), var(--teal-bright) 55%, var(--gold));
+    transition: width .25s var(--ease);
+  }
+  #freeVideoCanvas, .video-preview {
+    display: block; width: 100%; max-width: 100%; height: auto; margin-top: 14px;
+    border-radius: 14px; border: 1px solid var(--line-strong); background: #041014;
+    box-shadow: var(--shadow-sm);
+  }
+  .scene-list { margin: 10px 0 0; padding-left: 22px; font-size: 14px; line-height: 1.65; color: var(--text-2); }
+  .scene-list li { margin-bottom: 8px; }
+  .scene-list li::marker { color: var(--gold); font-weight: 750; }
+  .scene-list .scene-cap { font-weight: 750; color: var(--text); }
 
   /* ---------- Chat ---------- */
   #chat {
@@ -466,6 +534,7 @@
     <button class="nav-btn" type="button" data-mode-btn="project">🎓 Project</button>
     <button class="nav-btn" type="button" data-mode-btn="search">🔎 Web Search</button>
     <h2>Tools</h2>
+    <button class="nav-btn" type="button" data-panel-btn="video">🎬 AI Video <span class="free-badge" style="margin-left:6px">FREE</span></button>
     <button class="nav-btn" type="button" data-panel-btn="analyse">🖼️ Photo/File Analyse</button>
     <button class="nav-btn" type="button" data-panel-btn="notes">📝 Notes</button>
     <button class="nav-btn" type="button" data-panel-btn="reminders">⏰ Reminders/Tasks</button>
@@ -520,6 +589,110 @@
           <div class="result-box" id="analyseResult"></div>
           <button class="btn secondary" id="analyseCopyBtn" type="button">Copy pannu</button>
         </div>
+      </div>
+    </section>
+
+    <!-- AI Video: FREE slideshow first/default, paid Omni secondary -->
+    <section class="panel scroll-panel" id="panel-video">
+      <div class="scroll-inner">
+        <h2>🎬 AI Video <span class="free-badge">FREE</span></h2>
+        <p class="hint">Free mode animated slideshow video, best quality render. Real AI motion video (Omni) paid dhaan, 100% free real AI video API illa. Google Flow-la free credits irundha anga real AI video try pannalam external-a.</p>
+
+        <div class="card video-hero">
+          <h3>🎬 Free Slideshow Video <span class="free-badge">FREE</span></h3>
+          <p>Topic sollu da, Bhava scene script ready panni, un browser-laye best quality animated slideshow video render pannuva — gradient scenes, periya captions, transitions, HB title/end card ellame varum. <strong>Video charge kedayaadhu</strong> (Gemini text quota mattum). Idhu animated slides + captions dhaan, real AI motion video illa.</p>
+          <label for="freeVideoTopic">Video topic enna?</label>
+          <textarea id="freeVideoTopic" rows="3" maxlength="500" placeholder="Eg: Java loop epdi work aagum nu simple-a sollu / En college bus tracker project pathi video"></textarea>
+          <div class="video-grid">
+            <div>
+              <label for="freeVideoDuration">Duration</label>
+              <select id="freeVideoDuration">
+                <option value="15">15 seconds</option>
+                <option value="30" selected>30 seconds</option>
+                <option value="60">60 seconds</option>
+              </select>
+            </div>
+            <div>
+              <label for="freeVideoQuality">Quality / size</label>
+              <select id="freeVideoQuality">
+                <option value="1080p" selected>1080p best (1920×1080)</option>
+                <option value="vertical">Vertical Reels/Shorts (1080×1920)</option>
+                <option value="720p">720p faster (1280×720)</option>
+              </select>
+            </div>
+            <div>
+              <label for="freeVideoLanguage">Language</label>
+              <select id="freeVideoLanguage">
+                <option value="Tanglish" selected>Tanglish</option>
+                <option value="Tamil">Tamil</option>
+                <option value="English">English</option>
+              </select>
+            </div>
+          </div>
+          <label class="confirm-row" for="freeVideoTts">
+            <input type="checkbox" id="freeVideoTts">
+            <span>Narration voice preview (TTS) — preview/render apo browser voice pesum. Voice WebM file-la record aagaama irukkalam, captions dhaan video-la varum.</span>
+          </label>
+          <button class="btn big" id="freeVideoBtn" type="button">🎬 Free Video Generate pannu</button>
+          <button class="btn secondary" id="freeVideoPlayBtn" type="button" style="display:none">▶ Slideshow preview paaru</button>
+          <button class="btn danger" id="freeVideoStopBtn" type="button" style="display:none">Stop pannu</button>
+          <div class="result-box" id="freeVideoStatus" style="margin-top:12px" aria-live="polite"></div>
+          <div class="video-progress" id="freeVideoProgressWrap" style="display:none"><div id="freeVideoProgress"></div></div>
+          <canvas id="freeVideoCanvas" width="1920" height="1080"></canvas>
+          <video class="video-preview" id="freeVideoPreview" controls playsinline style="display:none"></video>
+          <div>
+            <a class="btn" id="freeVideoDownload" href="#" download="hb-free-video.webm" style="display:none">⬇ Video download pannu (WebM)</a>
+            <button class="btn secondary" id="freeVideoScriptBtn" type="button" style="display:none">⬇ Script download pannu (.txt)</button>
+          </div>
+          <div id="freeVideoScenes"></div>
+        </div>
+
+        <details class="paid-details" id="paidVideoDetails">
+          <summary>💳 Paid AI Video (Omni) — optional, real AI motion video <span class="paid-badge">PAID</span> · tap panna open aagum</summary>
+          <div class="card">
+            <h3>💳 Paid AI Video <span class="paid-badge">PAID</span></h3>
+            <p>Idhu real AI motion video (Gemini Omni), <strong>paid billing venum da, free tier illa</strong>. Nee confirm tick panni button tap pannina mattum dhaan generate aagum — <strong>auto-charge / auto-generate kedayaave kedayaadhu</strong>. Free venumna mela irukkira Free Slideshow Video use pannu.</p>
+            <label for="paidVideoPrompt">Video prompt (enna video venum?)</label>
+            <textarea id="paidVideoPrompt" rows="3" maxlength="1000" placeholder="Eg: Oru college student bus stop-la nikkuraan, bus varudhu, morning sunlight, cinematic"></textarea>
+            <div class="video-grid">
+              <div>
+                <label for="paidVideoDuration">Duration</label>
+                <select id="paidVideoDuration">
+                  <option value="3">3 seconds</option>
+                  <option value="5" selected>5 seconds</option>
+                  <option value="10">10 seconds</option>
+                </select>
+              </div>
+              <div>
+                <label for="paidVideoResolution">Resolution</label>
+                <select id="paidVideoResolution">
+                  <option value="360p" selected>360p (cost kammi)</option>
+                  <option value="720p">720p (quality adhigam, cost adhigam)</option>
+                </select>
+              </div>
+              <div>
+                <label for="paidVideoAspect">Aspect ratio</label>
+                <select id="paidVideoAspect">
+                  <option value="16:9" selected>16:9 wide</option>
+                  <option value="9:16">9:16 phone reel</option>
+                </select>
+              </div>
+            </div>
+            <div class="cost-box" id="paidVideoCost" aria-live="polite"></div>
+            <label class="confirm-row" for="paidVideoConfirm">
+              <input type="checkbox" id="paidVideoConfirm">
+              <span>Paid video, cost puriyudhu, generate pannu</span>
+            </label>
+            <button class="btn" id="paidVideoBtn" type="button" disabled>💳 Paid AI Video Generate pannu</button>
+            <div class="result-box" id="paidVideoStatus" style="margin-top:12px" aria-live="polite"></div>
+            <video class="video-preview" id="paidVideoPreview" controls playsinline style="display:none"></video>
+            <div class="result-box" id="paidVideoInfo" style="margin-top:10px"></div>
+            <div>
+              <a class="btn" id="paidVideoDownload" href="#" style="display:none">⬇ Video download pannu</a>
+              <button class="btn secondary" id="paidVideoShareBtn" type="button" style="display:none">Share / link copy pannu</button>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -654,6 +827,7 @@
           <p>• Bhava style-la pesa try pannuva, aana idhu vera company brain illa; exact adhe answer guarantee illa, endha AI-yum 100% correct guarantee panna mudiyaadhu.</p>
           <p>• Demo/fake answer kedayaadhu. AI key illana setup venum nu clear-a sollum.</p>
           <p>• Web Search sources-oda varum; search fail aana fake answer varadhu.</p>
+          <p>• AI Video: Free Slideshow Video default (animated slides + captions, video charge illa). Real AI motion video (Omni) paid dhaan, 100% free real AI video API illa; confirm tick + button tap pannina mattum dhaan charge aagum, auto-charge kedayaadhu.</p>
           <p>• Gmail/Drive/Calendar un Google permission (OAuth) kudutha mattum read-only work aagum. Instagram indha version-la connect aagadhu.</p>
           <p>• Notes/reminders/memory Render free server-la irukku; restart/redeploy aana reset aagalam. Permanent database later.</p>
           <p>• API key / secret server-la mattum irukkum, app-la illa. Yaarkittayum solladha.</p>
@@ -725,7 +899,7 @@
 
   function showPanel(name) {
     currentPanel = name;
-    ['chat', 'analyse', 'notes', 'reminders', 'memory', 'tools', 'about'].forEach(function (panel) {
+    ['chat', 'video', 'analyse', 'notes', 'reminders', 'memory', 'tools', 'about'].forEach(function (panel) {
       document.getElementById('panel-' + panel).classList.toggle('active', panel === name);
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-panel-btn]'), function (btn) {
@@ -981,6 +1155,592 @@
   });
   document.getElementById('analyseCopyBtn').addEventListener('click', function () {
     if (navigator.clipboard && analyseResultText) navigator.clipboard.writeText(analyseResultText);
+  });
+
+  /* ---------- AI Video: FREE slideshow (default) ---------- */
+  var FREE_VIDEO_SIZES = {
+    '1080p': { w: 1920, h: 1080, bitrate: 12000000, label: '1080p (1920×1080)' },
+    'vertical': { w: 1080, h: 1920, bitrate: 12000000, label: 'Vertical (1080×1920)' },
+    '720p': { w: 1280, h: 720, bitrate: 8000000, label: '720p (1280×720)' }
+  };
+  var freeScript = null;
+  var freeVideoBlobUrl = '';
+  var freeAnim = null; // { cancelled, recorder } while preview/render runs
+  var freeCanvas = document.getElementById('freeVideoCanvas');
+
+  function freeVideoSize() {
+    return FREE_VIDEO_SIZES[document.getElementById('freeVideoQuality').value] || FREE_VIDEO_SIZES['1080p'];
+  }
+  function setFreeStatus(html) { document.getElementById('freeVideoStatus').innerHTML = html; }
+  function escapeHtmlText(text) {
+    return String(text).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function freeSegments() {
+    var segments = [{ kind: 'title', seconds: 2.5 }];
+    (freeScript.scenes || []).forEach(function (scene, i) {
+      segments.push({ kind: 'scene', scene: scene, index: i, seconds: Math.max(2, Number(scene.seconds) || 5) });
+    });
+    segments.push({ kind: 'end', seconds: 2.5 });
+    return segments;
+  }
+
+  function wrapLines(ctx, text, maxWidth) {
+    var words = String(text || '').split(/\s+/).filter(Boolean);
+    var lines = [];
+    var line = '';
+    words.forEach(function (word) {
+      var trial = line ? line + ' ' + word : word;
+      if (ctx.measureText(trial).width > maxWidth && line) { lines.push(line); line = word; }
+      else line = trial;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  var FREE_PALETTES = [
+    ['#04141a', '#0b5f6b', '#159aa8'], ['#071a12', '#0b6e4f', '#63d8d2'],
+    ['#140f04', '#6b4d0b', '#c99a3f'], ['#0a1024', '#123a6b', '#159aa8'],
+    ['#160a1c', '#4b1d5e', '#63d8d2'], ['#04141a', '#0b5f6b', '#e6c37a']
+  ];
+
+  /* Draw one timeline segment. progress = 0..1 inside the segment,
+   * elapsed = seconds since timeline start (drives gradient/particles). */
+  function drawFreeSegment(ctx, w, h, segment, progress, elapsed, sceneTotal) {
+    var u = Math.min(w, h) / 1080; // scale unit
+    var palette = FREE_PALETTES[(segment.index || 0) % FREE_PALETTES.length];
+    if (segment.kind !== 'scene') palette = FREE_PALETTES[0];
+    // Shifting gradient background.
+    var shift = Math.sin(elapsed * 0.35) * w * 0.18;
+    var grad = ctx.createLinearGradient(shift, 0, w - shift, h);
+    grad.addColorStop(0, palette[0]);
+    grad.addColorStop(0.55, palette[1]);
+    grad.addColorStop(1, palette[0]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Ken Burns zoom/pan on the drawn visual layer.
+    ctx.save();
+    var zoom = 1 + progress * 0.09;
+    ctx.translate(w / 2 + (progress - 0.5) * w * 0.03, h / 2 + (progress - 0.5) * h * 0.02);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-w / 2, -h / 2);
+
+    // Stylized graphic shapes (pattern varies per scene, no external images).
+    var cx = w / 2, cy = h * 0.40;
+    var R = Math.min(w, h) * 0.30;
+    ctx.globalAlpha = 0.20;
+    ctx.fillStyle = palette[2];
+    ctx.beginPath(); ctx.arc(cx + R * 0.9, cy - R * 0.7, R * 0.85, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.13;
+    ctx.fillStyle = '#e6c37a';
+    ctx.beginPath(); ctx.arc(cx - R * 1.05, cy + R * 0.55, R * 0.62, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    var pattern = (segment.index || 0) % 4;
+    ctx.strokeStyle = 'rgba(230,195,122,.75)';
+    ctx.lineWidth = Math.max(2, 4 * u);
+    if (pattern === 0) { // rings
+      [0.42, 0.62, 0.82].forEach(function (f, i) {
+        ctx.globalAlpha = 0.85 - i * 0.22;
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * f * (1 + Math.sin(elapsed * 1.4 + i) * 0.03), 0, Math.PI * 2);
+        ctx.stroke();
+      });
+    } else if (pattern === 1) { // rising bars
+      for (var b = 0; b < 7; b++) {
+        var bh = R * (0.35 + 0.11 * b) * (0.85 + 0.15 * Math.sin(elapsed * 2 + b));
+        ctx.globalAlpha = 0.55 + b * 0.06;
+        ctx.fillStyle = b % 2 ? '#e6c37a' : palette[2];
+        var bw = R * 0.16;
+        roundRectPath(ctx, cx - R * 0.72 + b * R * 0.24, cy + R * 0.55 - bh, bw, bh, bw * 0.4);
+        ctx.fill();
+      }
+    } else if (pattern === 2) { // diamond + orbit dots
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - R * 0.72); ctx.lineTo(cx + R * 0.72, cy);
+      ctx.lineTo(cx, cy + R * 0.72); ctx.lineTo(cx - R * 0.72, cy);
+      ctx.closePath(); ctx.stroke();
+      for (var d = 0; d < 8; d++) {
+        var ang = elapsed * 0.7 + d * Math.PI / 4;
+        ctx.fillStyle = d % 2 ? '#e6c37a' : palette[2];
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * R * 0.92, cy + Math.sin(ang) * R * 0.92, R * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else { // wave lines
+      for (var wl = 0; wl < 4; wl++) {
+        ctx.globalAlpha = 0.75 - wl * 0.15;
+        ctx.strokeStyle = wl % 2 ? '#e6c37a' : palette[2];
+        ctx.beginPath();
+        for (var x = cx - R; x <= cx + R; x += 14 * u) {
+          var y = cy - R * 0.36 + wl * R * 0.24 + Math.sin(x / (90 * u) + elapsed * 2.2 + wl) * R * 0.07;
+          if (x === cx - R) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Particles drifting upward, twinkling.
+    for (var p = 0; p < 70; p++) {
+      var px = (p * 2654435761 % 1000) / 1000 * w;
+      var py = h - ((p * 97.31 + elapsed * (14 + (p % 5) * 7) * u) % (h + 40 * u));
+      ctx.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(elapsed * 1.6 + p));
+      ctx.fillStyle = p % 4 === 0 ? '#e6c37a' : '#9be8de';
+      ctx.beginPath();
+      ctx.arc(px, py, (1.6 + (p % 3)) * u, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // HB branding + scene counter.
+    var pad = 54 * u;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(4,16,20,.55)';
+    roundRectPath(ctx, pad, pad * 0.7, 150 * u, 74 * u, 20 * u); ctx.fill();
+    ctx.strokeStyle = 'rgba(230,195,122,.55)'; ctx.lineWidth = 2 * u; ctx.stroke();
+    ctx.font = '800 ' + Math.round(46 * u) + 'px system-ui, sans-serif';
+    ctx.fillStyle = '#63d8d2'; ctx.fillText('H', pad + 30 * u, pad * 0.7 + 39 * u);
+    ctx.fillStyle = '#e6c37a'; ctx.fillText('B', pad + 74 * u, pad * 0.7 + 39 * u);
+    if (segment.kind === 'scene' && sceneTotal) {
+      ctx.textAlign = 'right';
+      ctx.font = '700 ' + Math.round(34 * u) + 'px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(238,246,243,.85)';
+      ctx.fillText((segment.index + 1) + ' / ' + sceneTotal, w - pad, pad * 0.7 + 39 * u);
+    }
+
+    ctx.textAlign = 'center';
+    var maxTextW = w - pad * 2.4;
+    if (segment.kind === 'title' || segment.kind === 'end') {
+      var bigText = segment.kind === 'title' ? (freeScript.title || 'HB Video') : 'Thanks da Harish';
+      var subText = segment.kind === 'title'
+        ? 'Free Slideshow Video · HB'
+        : (freeScript.title || '') + ' · HB Free Slideshow Video';
+      ctx.font = '850 ' + Math.round(96 * u) + 'px system-ui, sans-serif';
+      var titleLines = wrapLines(ctx, bigText, maxTextW).slice(0, 4);
+      ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 24 * u; ctx.shadowOffsetY = 6 * u;
+      ctx.fillStyle = '#eef6f3';
+      titleLines.forEach(function (line, i) {
+        ctx.fillText(line, w / 2, h * 0.52 + (i - (titleLines.length - 1) / 2) * 118 * u);
+      });
+      ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.font = '700 ' + Math.round(40 * u) + 'px system-ui, sans-serif';
+      ctx.fillStyle = '#e6c37a';
+      wrapLines(ctx, subText, maxTextW).slice(0, 2).forEach(function (line, i) {
+        ctx.fillText(line, w / 2, h * 0.52 + titleLines.length * 62 * u + 70 * u + i * 52 * u);
+      });
+      return;
+    }
+
+    var scene = segment.scene;
+    // Visual description as a small stylized label.
+    if (scene.visual) {
+      ctx.font = '650 ' + Math.round(32 * u) + 'px system-ui, sans-serif';
+      var visualText = String(scene.visual).slice(0, 60);
+      var vw = Math.min(maxTextW, ctx.measureText(visualText).width + 56 * u);
+      ctx.fillStyle = 'rgba(4,16,20,.45)';
+      roundRectPath(ctx, w / 2 - vw / 2, h * 0.135, vw, 58 * u, 29 * u); ctx.fill();
+      ctx.fillStyle = 'rgba(230,195,122,.95)';
+      ctx.fillText(visualText, w / 2, h * 0.135 + 31 * u);
+    }
+    // Big caption with word-by-word highlight.
+    var captionWords = String(scene.caption || '').split(/\s+/).filter(Boolean).slice(0, 16);
+    var captionSize = Math.round((w > h ? 84 : 92) * u);
+    ctx.font = '850 ' + captionSize + 'px system-ui, sans-serif';
+    var captionLines = [];
+    var curLine = [];
+    captionWords.forEach(function (word, wi) {
+      var trial = curLine.map(function (x) { return x.word; }).concat([word]).join(' ');
+      if (ctx.measureText(trial).width > maxTextW && curLine.length) {
+        captionLines.push(curLine); curLine = [{ word: word, index: wi }];
+      } else {
+        curLine.push({ word: word, index: wi });
+      }
+    });
+    if (curLine.length) captionLines.push(curLine);
+    var highlightCount = Math.floor(progress * (captionWords.length + 1));
+    var captionY = h * 0.66;
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 20 * u; ctx.shadowOffsetY = 5 * u;
+    captionLines.slice(0, 4).forEach(function (lineWords, li) {
+      var lineWidth = ctx.measureText(lineWords.map(function (x) { return x.word; }).join(' ')).width;
+      var x = w / 2 - lineWidth / 2;
+      ctx.textAlign = 'left';
+      lineWords.forEach(function (item) {
+        ctx.fillStyle = item.index < highlightCount ? '#e6c37a' : '#eef6f3';
+        ctx.fillText(item.word, x, captionY + li * captionSize * 1.18);
+        x += ctx.measureText(item.word + ' ').width;
+      });
+    });
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    // Narration caption (smaller, readable).
+    if (scene.narration) {
+      ctx.textAlign = 'center';
+      ctx.font = '600 ' + Math.round(40 * u) + 'px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(238,246,243,.92)';
+      wrapLines(ctx, scene.narration, maxTextW).slice(0, 3).forEach(function (line, i) {
+        ctx.fillText(line, w / 2, h * 0.845 + i * 52 * u);
+      });
+    }
+  }
+
+  function drawFreePlaceholder() {
+    var size = freeVideoSize();
+    freeCanvas.width = size.w; freeCanvas.height = size.h;
+    var keep = freeScript;
+    if (!freeScript) freeScript = { title: 'Free Slideshow Video', scenes: [] };
+    var ctx = freeCanvas.getContext('2d');
+    drawFreeSegment(ctx, size.w, size.h, { kind: 'title', seconds: 2.5, index: 0 }, 0.4, 1.2, 0);
+    freeScript = keep;
+  }
+
+  function recorderMimeType() {
+    if (!window.MediaRecorder || !freeCanvas.captureStream) return '';
+    var candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    for (var i = 0; i < candidates.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i]; } catch (e) {}
+    }
+    return '';
+  }
+
+  /* Animate the timeline; record=true also captures canvas -> WebM blob.
+   * Resolves { blob, mimeType } / { cancelled:true } / { preview:true }. */
+  function playFreeTimeline(record) {
+    return new Promise(function (resolve) {
+      var size = freeVideoSize();
+      freeCanvas.width = size.w; freeCanvas.height = size.h;
+      var ctx = freeCanvas.getContext('2d');
+      var segments = freeSegments();
+      var total = segments.reduce(function (sum, s) { return sum + s.seconds; }, 0);
+      var sceneTotal = (freeScript.scenes || []).length;
+      var mimeType = record ? recorderMimeType() : '';
+      var recorder = null;
+      var chunks = [];
+      if (record) {
+        if (!mimeType) { resolve({ unsupported: true }); return; }
+        try {
+          recorder = new MediaRecorder(freeCanvas.captureStream(30), {
+            mimeType: mimeType, videoBitsPerSecond: size.bitrate
+          });
+        } catch (e) { resolve({ unsupported: true }); return; }
+        recorder.ondataavailable = function (event) {
+          if (event.data && event.data.size) chunks.push(event.data);
+        };
+      }
+      var state = { cancelled: false, recorder: recorder };
+      freeAnim = state;
+      document.getElementById('freeVideoStopBtn').style.display = 'inline-flex';
+      document.getElementById('freeVideoProgressWrap').style.display = 'block';
+      var ttsOn = document.getElementById('freeVideoTts').checked && 'speechSynthesis' in window;
+      if (ttsOn) window.speechSynthesis.cancel();
+      var lastSegment = -1;
+      var startAt = null;
+      var finished = false;
+
+      function finish(result) {
+        if (finished) return;
+        finished = true;
+        freeAnim = null;
+        document.getElementById('freeVideoStopBtn').style.display = 'none';
+        if (ttsOn && result.cancelled) window.speechSynthesis.cancel();
+        if (recorder && recorder.state !== 'inactive') {
+          recorder.onstop = function () {
+            if (result.cancelled) { resolve({ cancelled: true }); return; }
+            resolve({ blob: new Blob(chunks, { type: mimeType.split(';')[0] }), mimeType: mimeType });
+          };
+          try { recorder.stop(); } catch (e) { resolve(result); }
+        } else {
+          resolve(result);
+        }
+      }
+
+      function frame(now) {
+        if (state.cancelled) { finish({ cancelled: true }); return; }
+        if (startAt === null) {
+          startAt = now;
+          if (recorder) { try { recorder.start(250); } catch (e) {} }
+        }
+        var elapsed = (now - startAt) / 1000;
+        if (elapsed >= total) {
+          var last = segments[segments.length - 1];
+          drawFreeSegment(ctx, size.w, size.h, last, 1, total, sceneTotal);
+          document.getElementById('freeVideoProgress').style.width = '100%';
+          finish(record ? {} : { preview: true });
+          return;
+        }
+        var acc = 0;
+        var segIndex = 0;
+        while (segIndex < segments.length - 1 && elapsed >= acc + segments[segIndex].seconds) {
+          acc += segments[segIndex].seconds;
+          segIndex += 1;
+        }
+        var segment = segments[segIndex];
+        var local = elapsed - acc;
+        var progress = Math.min(1, local / segment.seconds);
+        // Fade/slide transition from the previous segment (0.6s).
+        if (segIndex > 0 && local < 0.6) {
+          drawFreeSegment(ctx, size.w, size.h, segments[segIndex - 1], 1, elapsed, sceneTotal);
+          ctx.save();
+          ctx.globalAlpha = local / 0.6;
+          ctx.translate((1 - local / 0.6) * size.w * 0.04, 0);
+          drawFreeSegment(ctx, size.w, size.h, segment, progress, elapsed, sceneTotal);
+          ctx.restore();
+        } else {
+          drawFreeSegment(ctx, size.w, size.h, segment, progress, elapsed, sceneTotal);
+        }
+        // Overall progress bar (canvas + DOM).
+        var frac = elapsed / total;
+        ctx.fillStyle = 'rgba(255,255,255,.14)';
+        ctx.fillRect(0, size.h - 12, size.w, 12);
+        var barGrad = ctx.createLinearGradient(0, 0, size.w, 0);
+        barGrad.addColorStop(0, '#159aa8'); barGrad.addColorStop(1, '#e6c37a');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(0, size.h - 12, size.w * frac, 12);
+        document.getElementById('freeVideoProgress').style.width = Math.round(frac * 100) + '%';
+        if (segIndex !== lastSegment) {
+          lastSegment = segIndex;
+          var label = segment.kind === 'title' ? 'Title card'
+            : segment.kind === 'end' ? 'End card'
+            : 'Scene ' + (segment.index + 1) + ' / ' + sceneTotal;
+          setFreeStatus('<span class="spinner"></span>' +
+            (record ? 'Best quality render pandren da' : 'Preview paakkura') +
+            ' — ' + label + ' · ' + Math.ceil(total - elapsed) + 's micham. Page close pannadha.');
+          if (ttsOn && segment.kind === 'scene' && segment.scene.narration) {
+            window.speechSynthesis.cancel();
+            var utter = new SpeechSynthesisUtterance(segment.scene.narration);
+            utter.lang = document.getElementById('freeVideoLanguage').value === 'English' ? 'en-IN' : 'ta-IN';
+            utter.rate = 1.0;
+            window.speechSynthesis.speak(utter);
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+
+  function renderFreeSceneList() {
+    var wrap = document.getElementById('freeVideoScenes');
+    wrap.innerHTML = '';
+    if (!freeScript || !freeScript.scenes) return;
+    var heading = makeEl('h3', '', 'Scenes — ' + (freeScript.title || ''));
+    heading.style.marginTop = '18px';
+    wrap.appendChild(heading);
+    var list = makeEl('ol', 'scene-list');
+    freeScript.scenes.forEach(function (scene) {
+      var item = document.createElement('li');
+      var cap = makeEl('span', 'scene-cap', scene.caption || '');
+      item.appendChild(cap);
+      item.appendChild(document.createTextNode(
+        ' (' + scene.seconds + 's)' + (scene.narration ? ' — ' + scene.narration : '')));
+      list.appendChild(item);
+    });
+    wrap.appendChild(list);
+  }
+
+  document.getElementById('freeVideoQuality').addEventListener('change', function () {
+    if (!freeAnim) drawFreePlaceholder();
+  });
+  document.getElementById('freeVideoStopBtn').addEventListener('click', function () {
+    if (freeAnim) freeAnim.cancelled = true;
+  });
+  document.getElementById('freeVideoPlayBtn').addEventListener('click', function () {
+    if (!freeScript || freeAnim) return;
+    playFreeTimeline(false).then(function (result) {
+      setFreeStatus(result.cancelled ? 'Preview stop pannitten da.' : 'Preview mudinjiduchu da. Download panna Free Video Generate pannu.');
+    });
+  });
+  document.getElementById('freeVideoScriptBtn').addEventListener('click', function () {
+    if (!freeScript) return;
+    var text = (freeScript.title || 'HB Free Video') + '\n\n' + freeScript.scenes.map(function (scene, i) {
+      return 'Scene ' + (i + 1) + ' (' + scene.seconds + 's)\nCaption: ' + scene.caption +
+        '\nNarration: ' + scene.narration + '\nVisual: ' + scene.visual;
+    }).join('\n\n');
+    var url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = 'hb-free-video-script.txt';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  });
+
+  document.getElementById('freeVideoBtn').addEventListener('click', function () {
+    if (freeAnim) return;
+    var topic = document.getElementById('freeVideoTopic').value.trim();
+    var btn = document.getElementById('freeVideoBtn');
+    if (topic.length < 3) {
+      setFreeStatus('First video topic ezhudhu da, enna video venum nu sollu.');
+      return;
+    }
+    btn.disabled = true;
+    document.getElementById('freeVideoPreview').style.display = 'none';
+    document.getElementById('freeVideoDownload').style.display = 'none';
+    setFreeStatus('<span class="spinner"></span>Bhava scene script ready pandra da, konjam poru...');
+    apiJson('/api/video/free-script', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: topic,
+        durationSec: Number(document.getElementById('freeVideoDuration').value),
+        language: document.getElementById('freeVideoLanguage').value
+      })
+    }).then(function (result) {
+      var data = result.data;
+      if (!data.ok) {
+        setFreeStatus(escapeHtmlText(data.error || 'Script varala da, marubadiyum try pannu.'));
+        btn.disabled = false;
+        return null;
+      }
+      freeScript = data;
+      renderFreeSceneList();
+      document.getElementById('freeVideoScriptBtn').style.display = 'inline-flex';
+      document.getElementById('freeVideoPlayBtn').style.display = 'inline-flex';
+      var size = freeVideoSize();
+      var totalRender = data.totalSeconds + 5; // title + end cards
+      if (!recorderMimeType()) {
+        drawFreePlaceholder();
+        setFreeStatus('Script ready da, aana indha browser-la video record (MediaRecorder) support illa. ' +
+          'Scenes keezha irukku, ▶ preview paakkalam, script download pannalam. Chrome-la open panna WebM video download varum.');
+        btn.disabled = false;
+        return null;
+      }
+      setFreeStatus('<span class="spinner"></span>Script ready da. Ippo ' + size.label +
+        ' best quality render start aagum, approx ' + totalRender + ' seconds real-time-la nadakkum. Page close pannadha.');
+      return playFreeTimeline(true);
+    }).then(function (result) {
+      if (!result) return;
+      btn.disabled = false;
+      if (result.cancelled) { setFreeStatus('Render stop pannitten da. Marubadiyum generate panna button tap pannu.'); return; }
+      if (result.unsupported || !result.blob) {
+        setFreeStatus('Indha browser-la video record panna mudiyala da. Scenes + script keezha irukku, Chrome try pannu.');
+        return;
+      }
+      if (freeVideoBlobUrl) URL.revokeObjectURL(freeVideoBlobUrl);
+      freeVideoBlobUrl = URL.createObjectURL(result.blob);
+      var isMp4 = result.mimeType.indexOf('mp4') !== -1;
+      var preview = document.getElementById('freeVideoPreview');
+      preview.src = freeVideoBlobUrl;
+      preview.style.display = 'block';
+      var download = document.getElementById('freeVideoDownload');
+      download.href = freeVideoBlobUrl;
+      download.download = 'hb-free-video.' + (isMp4 ? 'mp4' : 'webm');
+      download.textContent = '⬇ Video download pannu (' + (isMp4 ? 'MP4' : 'WebM') + ')';
+      download.style.display = 'inline-flex';
+      setFreeStatus('✅ Free video ready da! ' + freeVideoSize().label + ' · ' +
+        (result.blob.size / (1024 * 1024)).toFixed(1) + ' MB. Download panni vechuko. ' +
+        'Idhu animated slideshow video dhaan, real AI motion video illa.');
+    }).catch(function () {
+      btn.disabled = false;
+      setFreeStatus('Server connect aagala da, internet / server check panni marubadiyum try pannu.');
+    });
+  });
+  drawFreePlaceholder();
+
+  /* ---------- AI Video: PAID Omni (secondary, confirm required) ---------- */
+  var PAID_VIDEO_COST_PER_SECOND = { '360p': 0.023, '720p': 0.07 };
+  var paidVideoUrl = '';
+  var paidGenerating = false;
+
+  function updatePaidVideoCost() {
+    var durationSec = Number(document.getElementById('paidVideoDuration').value);
+    var resolution = document.getElementById('paidVideoResolution').value;
+    var usd = durationSec * PAID_VIDEO_COST_PER_SECOND[resolution];
+    var inr = usd * 93;
+    document.getElementById('paidVideoCost').innerHTML =
+      '💳 Indha video cost approx <strong>$' + usd.toFixed(3) + ' (~₹' + inr.toFixed(2) + ' approx)</strong> — ' +
+      durationSec + 's · ' + resolution + ' · $' + PAID_VIDEO_COST_PER_SECOND[resolution] + '/sec · ₹93/$ approx. ' +
+      'Google bill dhaan final. Free tier illa da.';
+    var prompt = document.getElementById('paidVideoPrompt').value.trim();
+    document.getElementById('paidVideoBtn').disabled =
+      paidGenerating || !document.getElementById('paidVideoConfirm').checked || prompt.length < 3;
+  }
+  ['paidVideoDuration', 'paidVideoResolution', 'paidVideoAspect'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', updatePaidVideoCost);
+  });
+  document.getElementById('paidVideoPrompt').addEventListener('input', updatePaidVideoCost);
+  document.getElementById('paidVideoConfirm').addEventListener('change', updatePaidVideoCost);
+  updatePaidVideoCost();
+
+  document.getElementById('paidVideoBtn').addEventListener('click', function () {
+    // Paid generation ONLY from this explicit tap + ticked confirm box.
+    if (paidGenerating || !document.getElementById('paidVideoConfirm').checked) return;
+    var prompt = document.getElementById('paidVideoPrompt').value.trim();
+    if (prompt.length < 3) return;
+    paidGenerating = true;
+    updatePaidVideoCost();
+    var status = document.getElementById('paidVideoStatus');
+    var startedAt = Date.now();
+    status.innerHTML = '<span class="spinner"></span>Paid video generate pandren da, video ready aaga 1-3 min aagalam, page close pannadha...';
+    var timer = setInterval(function () {
+      var secs = Math.round((Date.now() - startedAt) / 1000);
+      status.innerHTML = '<span class="spinner"></span>Paid video generate pandren da (' + secs +
+        's), video ready aaga 1-3 min aagalam, page close pannadha...';
+    }, 1000);
+    apiJson('/api/video/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: prompt,
+        durationSec: Number(document.getElementById('paidVideoDuration').value),
+        resolution: document.getElementById('paidVideoResolution').value,
+        aspectRatio: document.getElementById('paidVideoAspect').value,
+        confirmPaid: true
+      })
+    }).then(function (result) {
+      var data = result.data;
+      if (!data.ok) {
+        status.textContent = data.error || 'Video varala da, marubadiyum try pannu.';
+        return;
+      }
+      paidVideoUrl = data.videoUrl;
+      var preview = document.getElementById('paidVideoPreview');
+      preview.src = data.videoUrl;
+      preview.style.display = 'block';
+      var download = document.getElementById('paidVideoDownload');
+      download.href = data.external ? data.videoUrl : data.videoUrl + '?download=1';
+      download.style.display = 'inline-flex';
+      document.getElementById('paidVideoShareBtn').style.display = 'inline-flex';
+      var cost = data.costEstimate || {};
+      document.getElementById('paidVideoInfo').textContent =
+        '✅ Paid video ready da · ' + data.durationSec + 's · ' + data.resolution + ' · ' + data.aspectRatio +
+        (data.sizeBytes ? ' · ' + (data.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB' : '') +
+        ' · cost approx $' + Number(cost.usd || 0).toFixed(3) + ' (~₹' + Number(cost.inr || 0).toFixed(2) + ' approx)' +
+        (data.expiresInMinutes ? ' · server-la ' + data.expiresInMinutes + ' nimisham dhaan irukkum, ippove download pannidu.' : ' · link expire aagalam, seekiram download pannidu.');
+      status.textContent = data.note || 'Video ready da, download pannidu.';
+    }).catch(function () {
+      status.textContent = 'Server connect aagala da. Paid charge vandhirukka nu Google billing check pannitu dhaan marubadiyum try pannu.';
+    }).then(function () {
+      clearInterval(timer);
+      paidGenerating = false;
+      // Untick confirm after every attempt: next paid video needs a fresh
+      // explicit confirm + tap, never an accidental repeat charge.
+      document.getElementById('paidVideoConfirm').checked = false;
+      updatePaidVideoCost();
+    });
+  });
+
+  document.getElementById('paidVideoShareBtn').addEventListener('click', function () {
+    if (!paidVideoUrl) return;
+    var absolute = new URL(paidVideoUrl, window.location.href).toString();
+    if (navigator.share) {
+      navigator.share({ title: 'HB AI Video', url: absolute }).catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(absolute);
+      document.getElementById('paidVideoStatus').textContent =
+        'Link copy pannitten da. Note: indha link ' + '30 nimishathula expire aagum, video-va download panni share pannu.';
+    }
   });
 
   /* ---------- Notes ---------- */
@@ -1290,7 +2050,7 @@
   renderHistory();
   checkStatus();
   var hashPanel = (location.hash || '').replace('#', '');
-  if (['analyse', 'notes', 'reminders', 'memory', 'tools', 'about'].indexOf(hashPanel) !== -1) {
+  if (['video', 'analyse', 'notes', 'reminders', 'memory', 'tools', 'about'].indexOf(hashPanel) !== -1) {
     showPanel(hashPanel);
   } else {
     showPanel('chat');
