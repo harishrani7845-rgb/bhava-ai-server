@@ -271,7 +271,7 @@ function sanitizeHistory(history) {
 
 async function fetchWithTimeout(url, options) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
+  const timer = setTimeout(() => controller.abort(), 60000);
   try {
     return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
   } finally {
